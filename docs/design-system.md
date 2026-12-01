@@ -18,6 +18,7 @@ Tokens and base styles live in `frontend/src/app.css`. This file explains how to
 | `frontend/src/lib/preferences.ts` | Typed, best-effort localStorage preferences. |
 | `frontend/src/lib/emoji.ts` | Emoji categories, labels and grapheme helper for `EmojiPicker`. |
 | `frontend/src/lib/logo.ts` | Shared custom-gradient helpers for logo previews and pickers. |
+| `frontend/public/fonts/roboto-mono/OFL.txt` | Bundled Roboto Mono font license. |
 | `frontend/src/lib/confetti.ts` | One-shot canvas completion burst; reduced motion is a no-op. |
 | `frontend/src/lib/markdown.ts` | Markdown render, sanitization, code block affordances and task toggling. |
 | `frontend/src/lib/editor-theme.ts` | CodeMirror theme and custom Markdown decorations. |
@@ -54,9 +55,11 @@ Do not create a parallel style folder.
 ## Type
 
 - Inter Variable, 14px base, line-height 1.55.
+- Brand wordmark: lowercase `tablon` in Roboto Mono (`font-brand`, `--brand-font`), 15px medium. Use it only for the banner; body and UI labels stay Inter.
+- Roboto Mono is self-hosted through Fontsource under the SIL Open Font License 1.1; the bundled license is `frontend/public/fonts/roboto-mono/OFL.txt`.
 - Three sizes per view maximum. Weight before size.
 - Sentence case for titles, labels and buttons. No all-caps labels.
-- Mono only for IDs, branches, URLs, CLI and tabular data.
+- Mono only for the brand wordmark, IDs, branches, URLs, CLI and tabular data.
 - Lucide outline icons, 1.6px stroke, when a component needs icons.
 
 ## Space, shape, glass
@@ -129,6 +132,7 @@ Do not create a parallel style folder.
 ## Review checklist
 
 - [ ] Accent is `#FFA443`; no ad-hoc UI colours, gradients or shadows. Curated logo gradients use the approved palette; custom gradients are project data entered through `GradientMaker`.
+- [ ] The banner wordmark is lowercase `tablon` in Roboto Mono; body and UI labels remain Inter.
 - [ ] No left color accent bar.
 - [ ] Glass only on large surfaces; chips and badges flat.
 - [ ] Issue status uses a tinted status cell with icon + label; priority uses a soft tinted icon + label badge.

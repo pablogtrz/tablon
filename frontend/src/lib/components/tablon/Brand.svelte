@@ -7,7 +7,7 @@
 <a
   href="/"
   class="flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring {markOnly ? 'justify-center' : ''}"
-  aria-label="Tablon home"
+  aria-label="tablon home"
   onclick={(event) => {
     event.preventDefault()
     navigate('/')
@@ -26,7 +26,7 @@
   </span>
   {#if !markOnly}
     <span class="min-w-0">
-      <span class="block truncate text-sm font-semibold tracking-[-.02em]">Tablon</span>
+      <span class="block truncate font-brand text-[15px] font-medium leading-5 tracking-[-.03em]">tablon</span>
       {#if !compact}
         <span class="block truncate text-[11px] text-[var(--text-3)]">Lightweight issue tracker</span>
       {/if}

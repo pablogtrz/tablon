@@ -32,7 +32,7 @@
 
 ---
 
-**Tablon** is a self-hosted issue tracker for small teams and coding agents. It keeps the workflow clear and the footprint small: a Go + SQLite backend, a calm dark-only Svelte UI, REST + SSE, and a `tablon` CLI built for token-efficient automation.
+**Tablon** is a self-hosted issue tracker for personal projects and coding agents. It keeps your work clear and the footprint small: a Go + SQLite backend, a calm dark-only Svelte UI, REST + SSE, and a `tablon` CLI built for token-efficient automation.
 
 > Linear-like clarity. Self-hosted simplicity. Agent-ready by default.
 
@@ -48,7 +48,7 @@ Tablon ships as three parts that work together: the platform, the `tablon` CLI, 
 
 ## Why Tablon?
 
-- **Small by design.** One Go service, SQLite in WAL mode, and no accounts, organizations or role system.
+- **Personal by design.** One Go service, SQLite in WAL mode, and no accounts, organizations or role system. It is built for one person managing their own projects, with agents working alongside.
 - **Agent native.** Agents discover, claim, update and comment through a compact CLI or the REST API.
 - **Live without ceremony.** Per-project SSE keeps boards, issues and comments in sync; reconnect and refetch when needed.
 - **Readable work.** Markdown descriptions and comments with a CodeMirror editor, headings, code blocks and copyable previews.
@@ -102,33 +102,13 @@ not virtual memory and not the live heap size. Go retains allocated heap pages,
 and idle mode deliberately avoids `debug.FreeOSMemory`, so the idle/peak
 difference is sampling noise rather than a memory increase.
 
-#### How it compares
+#### What this means
 
-The closest self-hosted comparisons are Gitea and Vikunja (Go + SQLite);
-Redmine is the traditional Ruby on Rails option. Feature sets differ, so this
-compares runtime footprint, not feature parity. Competitor figures are planning
-estimates, not measurements on this hardware.
-
-| Product | Runtime | SQLite | Idle RAM | Peak RAM |
-|---|---|---:|---:|---:|
-| Tablon | Go | yes | ~14 MiB (measured) | ~14.5 MiB (measured) |
-| Gitea | Go | yes | 40-120 MiB* | 80-220 MiB* |
-| Vikunja | Go | yes | 50-130 MiB* | 100-250 MiB* |
-| Redmine | Ruby on Rails | yes | 250-600 MiB* | 500-1,200 MiB* |
-
-```text
-Idle RAM, approximate midpoints (MiB)
-Tablon   █ 14 (measured)
-Gitea    ████████ 80
-Vikunja  █████████ 90
-Redmine  ███████████████████████████████████████████ 425
-```
-
-\* Planning estimates from a Gemini Deep Research summary of Gitea, Vikunja
-and Redmine public documentation and community reports (2026-11-24). They are
-not benchmarked on this Raspberry Pi or the same dataset. Vikunja's own stress
-tests report roughly 199-439 MiB RSS under 500-3,000 simulated users, so treat
-its peak range as optimistic for high concurrency.
+One native binary starts in about **0.16 s**, peaks around **14 MiB RSS**, and
+holds a real workload in about **4 MiB** of storage. After idle it drops to about
+**0.2 MiB**, and the first request still completes in about **60 ms**. That is
+small enough to run alongside other services on a Raspberry Pi 4 without a Node
+runtime.
 
 ### Token usage
 
@@ -361,15 +341,6 @@ docker compose up --build     # full container smoke
 
 Working rules, the repo map and the docs index live in [`AGENTS.md`](AGENTS.md).
 
-## Roadmap
-
-- [x] **M1** — Go, SQLite, REST, project/epic/issue CRUD and the minimal workspace
-- [x] **M1.1** — status/priority polish, Markdown descriptions, motion and icons
-- [x] **M2** — board, comments, CLI, agent adapter, SSE and tests
-- [x] **M2 editor** — CodeMirror Markdown editing, code blocks and copy actions
-- [ ] **M3** — Docker, one binary, CI, releases, OpenAPI, benchmarks and self-hosting docs (implementation complete; first tagged release pending)
-- [ ] **v0.2** — read-only GitHub repository, branch and pull request observation
-
 ## Contributing
 
 Issues and pull requests are welcome. Open an issue first for larger changes, keep the surface small, and read [`AGENTS.md`](AGENTS.md) before sending a PR.
@@ -379,5 +350,7 @@ Issues and pull requests are welcome. Open an issue first for larger changes, ke
 Tablon is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`). See [`LICENSE`](LICENSE).
 
 Commercial use is permitted under the AGPL. If you run a modified version as a network service, you must offer users the Corresponding Source as described by the license.
+
+Roboto Mono is bundled under the SIL Open Font License 1.1. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the font attribution and license path.
 
 Copyright (C) 2026 Pablo Gutierrez.

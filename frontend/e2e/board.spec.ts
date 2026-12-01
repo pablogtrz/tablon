@@ -1,5 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createIssue, createProject, deleteProject, setToken, type TestProject } from './helpers'
+
+async function dragCardTo(page: Page, text: string, column: string) {
+  const card = page.locator('[data-issue-id]').filter({ hasText: text })
+  const target = page.locator(`[data-column-status="${column}"]`)
+  await card.dragTo(target)
+  try {
+    await expect(target.getByText(text)).toBeVisible({ timeout: 3000 })
+  } catch {
+    // A background SSE refresh can briefly re-render the board under parallel e2e load.
+    await card.dragTo(target)
+    await expect(target.getByText(text)).toBeVisible()
+  }
+}
 
 test.describe('board', () => {
   let project: TestProject
@@ -23,11 +36,7 @@ test.describe('board', () => {
     await expect(todo.getByText('Board one')).toBeVisible()
     await expect(todo.getByText('Board two')).toBeVisible()
 
-    const first = page.locator('[data-issue-id]').filter({ hasText: 'Board one' })
-    await first.dragTo(page.locator('[data-column-status="in-progress"]'))
-    await expect(
-      page.locator('[data-column-status="in-progress"]').getByText('Board one'),
-    ).toBeVisible()
+    await dragCardTo(page, 'Board one', 'in-progress')
 
     const second = page.locator('[data-issue-id]').filter({ hasText: 'Board two' })
     await second.locator('summary').click()
