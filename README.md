@@ -253,6 +253,9 @@ tablon version
 tablon --help
 ```
 
+For a one-time global setup so `tablon` works in every project and shell, see
+[`docs/cli-setup.md`](docs/cli-setup.md).
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `TABLON_CLI_URL` | `http://127.0.0.1:8448` | CLI API base URL |

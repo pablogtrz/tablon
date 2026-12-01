@@ -14,6 +14,10 @@ Release archives contain the same binary. From a source checkout:
 go run ./cli/tablon --help
 ```
 
+For a step-by-step global setup across all projects (installing the binary,
+adding it to `PATH`, persisting the server URL and installing the agent adapter),
+see [`docs/cli-setup.md`](../docs/cli-setup.md).
+
 ## Configure
 
 | Setting | Default | Purpose |
