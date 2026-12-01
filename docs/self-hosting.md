@@ -43,6 +43,11 @@ Open `http://127.0.0.1:8448`. The CLI is published separately as
 `tablon-cli_VERSION_OS_ARCH.tar.gz`; alternatively run
 `go install github.com/pablogtrz/tablon/cli/tablon@latest`.
 
+The macOS and Windows binaries are not code-signed. macOS may quarantine the
+download; right-click the binary and choose Open, or run
+`xattr -d com.apple.quarantine ./tablond`. Windows SmartScreen may require
+**More info → Run anyway**.
+
 Verify a binary without starting the server:
 
 ```bash
@@ -213,6 +218,7 @@ of `latest`.
 | `401 unauthorized` | Set the token in Settings or pass `Authorization: Bearer ...`. |
 | Port already in use | Change `TABLON_PORT` (binary) or `TABLON_HOST_PORT` (Compose). |
 | `permission denied` on `/data` | The container user is UID 10001; a bind mount must be writable by it. |
+| macOS refuses to run `./tablond` | The binary is not notarized; right-click → Open, or run `xattr -d com.apple.quarantine ./tablond`. |
 | Container unhealthy | Check `docker compose logs`; `/health` is liveness, `/ready` is the DB check. |
 | SSE not live | Disable proxy buffering and allow long read timeouts. |
 | Status says `idle` | Normal after `TABLON_IDLE_TIMEOUT`; the next API request reactivates. |

@@ -10,12 +10,13 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0-FFA443?style=flat-square&labelColor=0A0A0B"></a>
+  <a href="https://github.com/pablogtrz/tablon/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/pablogtrz/tablon/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <a href="https://go.dev"><img alt="Go 1.27+" src="https://img.shields.io/badge/go-1.27%2B-8AB4FF?style=flat-square&labelColor=0A0A0B&logo=go&logoColor=white"></a>
   <a href="https://svelte.dev"><img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-FF3E00?style=flat-square&labelColor=0A0A0B&logo=svelte&logoColor=white"></a>
   <a href="https://sqlite.org"><img alt="SQLite WAL" src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&labelColor=0A0A0B&logo=sqlite&logoColor=white"></a>
   <a href="agent/Tablon.md"><img alt="AI-first: agents" src="https://img.shields.io/badge/AI--first-agents-67D4F5?style=flat-square&labelColor=0A0A0B"></a>
   <a href="docs/product/build-brief.md"><img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-yes-6EE7B0?style=flat-square&labelColor=0A0A0B"></a>
-  <a href="docs/product/build-brief.md"><img alt="Status: v0.1 in development" src="https://img.shields.io/badge/status-v0.1%20in%20development-F5C451?style=flat-square&labelColor=0A0A0B"></a>
+  <a href="https://github.com/pablogtrz/tablon/releases/latest"><img alt="Status: v0.1.0" src="https://img.shields.io/badge/status-v0.1.0-6EE7B0?style=flat-square&labelColor=0A0A0B"></a>
 </p>
 
 <p align="center">
@@ -188,6 +189,11 @@ TABLON_DATA_DIR=./data ./tablond
 Open **http://127.0.0.1:8448**. Install the CLI from the same release or with
 `go install github.com/pablogtrz/tablon/cli/tablon@latest`.
 
+> **Unsigned binaries.** The macOS and Windows builds are not code-signed.
+> macOS may block the download until you right-click → Open or run
+> `xattr -d com.apple.quarantine ./tablond`. Windows SmartScreen may ask you to
+> choose **More info → Run anyway**.
+
 ### From source (development)
 
 Prerequisites: Go 1.27+, Node 22.12+ and pnpm 11+.
@@ -343,7 +349,7 @@ Working rules, the repo map and the docs index live in [`AGENTS.md`](AGENTS.md).
 
 ## Contributing
 
-Issues and pull requests are welcome. Open an issue first for larger changes, keep the surface small, and read [`AGENTS.md`](AGENTS.md) before sending a PR.
+Issues and pull requests are welcome. Open an issue first for larger changes, keep the surface small, and read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md) before sending a PR.
 
 ## License
 

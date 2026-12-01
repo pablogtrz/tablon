@@ -24,6 +24,8 @@ Tablon is an open-source, lightweight, AI-first issue tracker: a Linear alternat
 | Install and configure the CLI globally | `docs/cli-setup.md` |
 | Portable agent adapter and per-client install | `agent/Tablon.md`, `agent/README.md` |
 | Project overview, stack and license | `README.md` |
+| Security policy and vulnerability reporting | `SECURITY.md` |
+| Contributing, dev setup and PR expectations | `CONTRIBUTING.md` |
 | Third-party notices and bundled font licensing | `THIRD_PARTY_NOTICES.md` |
 | Product scope, decisions and contracts | `docs/product/build-brief.md` |
 | API contract, endpoints and schemas | `docs/api/openapi.yaml` |
