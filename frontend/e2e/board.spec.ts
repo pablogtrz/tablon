@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createIssue, createProject, deleteProject, setToken, type TestProject } from './helpers'
 
 async function dragCardTo(page: Page, text: string, column: string) {
-  const card = page.locator('[data-issue-id]').filter({ hasText: text })
+  const card = page.locator('#project-panel-board [data-issue-id]').filter({ hasText: text })
   const target = page.locator(`[data-column-status="${column}"]`)
   await card.dragTo(target)
   try {
@@ -38,7 +38,7 @@ test.describe('board', () => {
 
     await dragCardTo(page, 'Board one', 'in-progress')
 
-    const second = page.locator('[data-issue-id]').filter({ hasText: 'Board two' })
+    const second = page.locator('#project-panel-board [data-issue-id]').filter({ hasText: 'Board two' })
     await second.locator('summary').click()
     await second.getByRole('button', { name: 'In Review' }).click()
     await expect(
@@ -60,7 +60,7 @@ test.describe('board', () => {
     await page.goto(`/projects/${project.identifier}`)
     await page.getByRole('tab', { name: /Board/ }).click()
 
-    const card = page.locator('[data-issue-id]').filter({ hasText: 'Board one' })
+    const card = page.locator('#project-panel-board [data-issue-id]').filter({ hasText: 'Board one' })
     await card.focus()
     await page.keyboard.press('Alt+ArrowRight')
     await expect(

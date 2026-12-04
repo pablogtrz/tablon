@@ -110,7 +110,7 @@ Do not create a parallel style folder.
 - Durations: 120 / 180 / 240 / 320ms. Standard `cubic-bezier(.2,.8,.2,1)`, enter `cubic-bezier(.16,1,.3,1)`.
 - Animate opacity and transform only. No decorative loops or scroll-jacking.
 - One exception for completion feedback: moving an issue to Done on the board may fire a one-shot canvas confetti burst (~1.2s, pointer-events none, aria-hidden). It is skipped entirely when reduced motion is requested.
-- Route content enters with a 6px/180ms fade-slide; tabs use a 120ms fade; dialogs, drawers and select pickers use top-layer entry motion.
+- Route content enters with a 6px/180ms fade-slide. Project tab panels stay mounted and preserve grouping, pins, scroll position and focus, so switching between Issues, Board and Epics does not replay entry motion. Dialogs, drawers and select pickers use top-layer entry motion.
 - After route changes, scroll to the top and focus the new page heading/region.
 - Reduced motion: remove spatial transforms, shorten fades, keep color transitions. Never apply a global `animation-duration: .01ms` reset.
 
@@ -123,6 +123,7 @@ Do not create a parallel style folder.
 - Tables and Markdown tables expose a region, caption/label and keyboard scrolling.
 - Custom selects use the native select keyboard contract; unsupported browsers get the native picker.
 - SSE updates use a polite live region; do not block the UI when the stream is unavailable. Announce issue/comment changes only while the document is visible.
+- Returning to a browser tab or switching project tabs reconciles in the background: no skeleton, no scroll or focus reset, no announcement. A visibility return always reconciles the active tab silently (events may have been missed); inactive tabs are marked stale and refreshed when selected. A tab switch skips the request when the target tab is loaded and synced within the last five seconds.
 - CodeMirror content is labelled (`aria-label`) and keyboard operable. Copy feedback uses a polite status, not a toast.
 - Copy actions keep a stable accessible name (`Copy issue id <ID>`), keep focus on the control, and announce success or failure through a polite status. The button is never nested in a link.
 
@@ -147,6 +148,7 @@ Do not create a parallel style folder.
 - [ ] Issue IDs in list tables, stacked rows and issue detail have an adjacent copy button that copies only the identifier, swaps to Check and does not navigate.
 - [ ] List grouping, the optional Backlog column and the Done preview keep localStorage preferences and remain keyboard accessible.
 - [ ] Epic pins are keyboard operable, expose `aria-pressed`, sort pinned epics first in epic order, persist per project in localStorage and never render an empty pinned header.
+- [ ] Project and browser tab switches preserve grouping, pins, scroll and focus without skeletons or remounts; SSE events and reconnects reconcile silently, and tab switches skip tabs synced in the last five seconds.
 - [ ] Epic cards and epic detail show a prominent done/total, a `tablon-progress` rail and `IssueStatusCounts`; no split status bar remains.
 - [ ] Done epic cards are visibly muted; epic cards have no actions, while the detail view owns Edit/Delete.
 - [ ] Project cards use the same progress rail and prominent done/total; project create/settings expose `LogoPicker` (curated or custom) and `EmojiPicker`.
