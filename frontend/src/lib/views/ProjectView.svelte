@@ -3,8 +3,6 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Plus from '@lucide/svelte/icons/plus'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import { fade } from 'svelte/transition'
-  import { motion } from '$lib/motion.svelte'
   import Button from '$lib/components/tablon/Button.svelte'
   import ConfirmModal from '$lib/components/tablon/ConfirmModal.svelte'
   import EpicFormModal from '$lib/components/tablon/EpicFormModal.svelte'
@@ -24,6 +22,7 @@
   import type { HiddenBoardStatus } from '$lib/board'
   import { isAbortError, messageOf } from '$lib/errors'
   import { relativeTime } from '$lib/format'
+  import { patchIssueStatus } from '$lib/issue-status'
   import { setLiveState } from '$lib/live.svelte'
   import { patchProjectNav, removeProjectNav } from '$lib/project-nav.svelte'
   import { issuePath, epicPath, navigate } from '$lib/router.svelte'
@@ -41,26 +40,46 @@
 
   const projectTabOrder = ['issues', 'board', 'epics'] as const
   type ProjectTab = (typeof projectTabOrder)[number]
+  // A tab's data is refreshed on activation when it was never loaded, was marked stale by an
+  // event while hidden, or was last synced more than a few seconds ago. Loaded data younger than
+  // this is considered fresh, so quick tab round-trips skip the request entirely.
+  const SYNC_FRESH_MS = 5_000
+
   let tab = $state<ProjectTab>('issues')
+  let visited = $state<Record<ProjectTab, boolean>>({ issues: true, board: false, epics: false })
   let issuesLoading = $state(false)
   let issuesError = $state('')
+  let issuesLoaded = $state(false)
+  let issuesStale = $state(false)
+  let issuesSyncedAt = 0
 
   let boardIssues = $state<Issue[]>([])
   let boardLoading = $state(false)
   let boardError = $state('')
   let boardTruncated = $state(false)
+  let boardLoaded = $state(false)
+  let boardStale = $state(false)
+  let boardSyncedAt = 0
   let movingIssueIds = $state<string[]>([])
   let liveMessage = $state('')
   let eventTimer: ReturnType<typeof setTimeout> | null = null
+  // Set when the document becomes visible again: the next SSE sync must reconcile even if the
+  // last sync is still inside SYNC_FRESH_MS, because events may have been missed while hidden.
+  let refreshOnNextSync = false
 
   let epicIssues = $state<Issue[]>([])
   let epicIssuesLoading = $state(false)
   let epicIssuesError = $state('')
   let epicIssuesTruncated = $state(false)
+  let epicIssuesLoaded = $state(false)
+  let epicIssuesStale = $state(false)
+  let epicIssuesSyncedAt = 0
 
   let statusFilter = $state('')
   let priorityFilter = $state('')
   let search = $state('')
+  let statusSavingIds = $state<string[]>([])
+  let statusError = $state('')
 
   let loadAllController: AbortController | null = null
   let loadAllRequest = 0
@@ -115,7 +134,12 @@
       if (request !== loadAllRequest) return
       project = loadedProject
       epics = loadedEpics
-      if (issueRequest === issueStateRequest) issues = issuePage.items
+      if (issueRequest === issueStateRequest) {
+        issues = issuePage.items
+        issuesLoaded = true
+        issuesStale = false
+        issuesSyncedAt = Date.now()
+      }
     } catch (err) {
       if (isAbortError(err) || request !== loadAllRequest) return
       error = messageOf(err)
@@ -124,14 +148,40 @@
     }
   }
 
-  async function loadIssues() {
+  function isFresh(syncedAt: number) {
+    return syncedAt > 0 && Date.now() - syncedAt < SYNC_FRESH_MS
+  }
+
+  function syncedAtOf(next: ProjectTab) {
+    if (next === 'board') return boardSyncedAt
+    if (next === 'epics') return epicIssuesSyncedAt
+    return issuesSyncedAt
+  }
+
+  function markStale(next: ProjectTab) {
+    if (next === 'board') boardStale = true
+    else if (next === 'epics') epicIssuesStale = true
+    else issuesStale = true
+  }
+
+  /**
+   * Load a tab's data. Silent loads never toggle the loading flag, clear rows or announce an
+   * error: they reconcile behind the current UI. A failed silent load marks the tab stale so the
+   * next activation retries with a visible load instead of leaving stale data forever.
+   */
+  async function loadIssues(opts: { silent?: boolean } = {}) {
+    const silent = opts.silent === true
     issuesController?.abort()
     const controller = new AbortController()
     issuesController = controller
     const request = ++issuesRequest
     const issueRequest = ++issueStateRequest
-    issuesLoading = true
-    issuesError = ''
+    if (silent) {
+      issuesLoading = false
+    } else {
+      issuesLoading = true
+      issuesError = ''
+    }
     try {
       const page = await listIssues(apiRef, {
         status: statusFilter || undefined,
@@ -144,51 +194,95 @@
       })
       if (request !== issuesRequest || issueRequest !== issueStateRequest) return
       issues = page.items
+      issuesError = ''
+      issuesLoaded = true
+      issuesStale = false
+      issuesSyncedAt = Date.now()
     } catch (err) {
       if (isAbortError(err) || request !== issuesRequest || issueRequest !== issueStateRequest) return
-      issuesError = messageOf(err)
+      if (silent) issuesStale = true
+      else issuesError = messageOf(err)
     } finally {
-      if (request === issuesRequest) issuesLoading = false
+      if (!silent && request === issuesRequest) issuesLoading = false
     }
   }
 
-  async function loadBoard() {
+  async function loadBoard(opts: { silent?: boolean } = {}) {
+    const silent = opts.silent === true
     boardController?.abort()
     const controller = new AbortController()
     boardController = controller
     const request = ++boardRequest
-    boardLoading = true
-    boardError = ''
+    if (silent) {
+      boardLoading = false
+    } else {
+      boardLoading = true
+      boardError = ''
+    }
     try {
       const result = await listAllIssues(apiRef, { signal: controller.signal })
       if (request !== boardRequest) return
       boardIssues = result.items
       boardTruncated = result.truncated
+      boardError = ''
+      boardLoaded = true
+      boardStale = false
+      boardSyncedAt = Date.now()
     } catch (err) {
       if (isAbortError(err) || request !== boardRequest) return
-      boardError = messageOf(err)
+      if (silent) boardStale = true
+      else boardError = messageOf(err)
     } finally {
-      if (request === boardRequest) boardLoading = false
+      if (!silent && request === boardRequest) boardLoading = false
     }
   }
 
-  async function loadEpicIssues() {
+  async function loadEpicIssues(opts: { silent?: boolean } = {}) {
+    const silent = opts.silent === true
     epicIssuesController?.abort()
     const controller = new AbortController()
     epicIssuesController = controller
     const request = ++epicIssuesRequest
-    epicIssuesLoading = true
-    epicIssuesError = ''
+    if (silent) {
+      epicIssuesLoading = false
+    } else {
+      epicIssuesLoading = true
+      epicIssuesError = ''
+    }
     try {
       const result = await listAllIssues(apiRef, { signal: controller.signal })
       if (request !== epicIssuesRequest) return
       epicIssues = result.items
       epicIssuesTruncated = result.truncated
+      epicIssuesError = ''
+      epicIssuesLoaded = true
+      epicIssuesStale = false
+      epicIssuesSyncedAt = Date.now()
     } catch (err) {
       if (isAbortError(err) || request !== epicIssuesRequest) return
-      epicIssuesError = messageOf(err)
+      if (silent) epicIssuesStale = true
+      else epicIssuesError = messageOf(err)
     } finally {
-      if (request === epicIssuesRequest) epicIssuesLoading = false
+      if (!silent && request === epicIssuesRequest) epicIssuesLoading = false
+    }
+  }
+
+  /**
+   * Refresh a tab only when it needs it: never loaded, marked stale, or older than the freshness
+   * window. Already-loaded, fresh tabs perform no request. First activation is non-silent so the
+   * existing skeleton still covers the initial load; later activations stay silent.
+   */
+  function refreshTab(next: ProjectTab, opts: { force?: boolean } = {}) {
+    if (next === 'board') {
+      if (opts.force || !boardLoaded || boardStale || !isFresh(boardSyncedAt)) {
+        void loadBoard({ silent: boardLoaded })
+      }
+    } else if (next === 'epics') {
+      if (opts.force || !epicIssuesLoaded || epicIssuesStale || !isFresh(epicIssuesSyncedAt)) {
+        void loadEpicIssues({ silent: epicIssuesLoaded })
+      }
+    } else if (opts.force || !issuesLoaded || issuesStale || !isFresh(issuesSyncedAt)) {
+      void loadIssues({ silent: issuesLoaded })
     }
   }
 
@@ -218,15 +312,49 @@
     }
   }
 
-  function selectTab(next: ProjectTab) {
-    tab = next
-    if (next === 'board') {
-      void loadBoard()
-    } else if (next === 'issues') {
-      void loadIssues()
-    } else {
-      void loadEpicIssues()
+  async function changeIssueStatus(issue: Issue, next: IssueStatus) {
+    if (issue.status === next || statusSavingIds.includes(issue.id)) return
+    const previousStatus = issue.status
+    statusError = ''
+    statusSavingIds = [...statusSavingIds, issue.id]
+    issues = patchIssueStatus(issues, issue.id, next)
+    boardIssues = patchIssueStatus(boardIssues, issue.id, next)
+    epicIssues = patchIssueStatus(epicIssues, issue.id, next)
+
+    try {
+      const updated = await updateIssueStatus(issue.identifier, next)
+      issues = issues.map((item) => (item.id === updated.id ? updated : item))
+      boardIssues = boardIssues.map((item) => (item.id === updated.id ? updated : item))
+      epicIssues = epicIssues.map((item) => (item.id === updated.id ? updated : item))
+    } catch (err) {
+      issues = patchIssueStatus(issues, issue.id, previousStatus)
+      boardIssues = patchIssueStatus(boardIssues, issue.id, previousStatus)
+      epicIssues = patchIssueStatus(epicIssues, issue.id, previousStatus)
+      statusError = messageOf(err)
+    } finally {
+      statusSavingIds = statusSavingIds.filter((id) => id !== issue.id)
     }
+
+    await tick()
+    restoreStatusFocus(issue)
+  }
+
+  function restoreStatusFocus(issue: Issue) {
+    const visible = (element: Element) => element.getClientRects().length > 0
+    const target =
+      [...document.querySelectorAll<HTMLSelectElement>(`[data-issue-id="${issue.id}"] select.status-select`)].find(
+        visible,
+      ) ??
+      [...document.querySelectorAll<HTMLSelectElement>('select.status-select')].find(visible) ??
+      document.getElementById('issue-list-group-by')
+    target?.focus({ preventScroll: true })
+  }
+
+  function selectTab(next: ProjectTab) {
+    if (tab === next) return
+    tab = next
+    visited[next] = true
+    refreshTab(next)
   }
 
   function onTabKeydown(event: KeyboardEvent) {
@@ -246,24 +374,39 @@
   function showHidden(status: HiddenBoardStatus) {
     statusFilter = status
     tab = 'issues'
-    void loadIssues()
+    visited.issues = true
+    void loadIssues({ silent: issuesLoaded })
+    // The invoking button lives in the panel that just became hidden; move focus to the tab that
+    // now owns the view instead of dropping it to the body.
+    void tick().then(() => document.getElementById('project-tab-issues')?.focus())
   }
 
   function openBoardIssue(issue: Issue) {
     navigate(issuePath(apiRef, issue.identifier))
   }
 
-  function scheduleRefresh() {
+  /**
+   * SSE event or reconnect. Only the active tab is fetched, and always silently once it has rows.
+   * Inactive tabs are marked stale and reconciled silently on their next activation, so events
+   * cannot remount panels or flash skeletons. A reconnect is skipped when the active tab synced
+   * inside SYNC_FRESH_MS, unless the document just became visible (events may have been missed).
+   */
+  function scheduleRefresh(trigger: 'sync' | 'event' = 'event') {
     if (eventTimer) clearTimeout(eventTimer)
     eventTimer = setTimeout(() => {
       eventTimer = null
-      if (tab === 'board') {
-        void loadBoard()
-      } else if (tab === 'epics') {
-        void loadEpicIssues()
-      } else {
-        void loadIssues()
+      const active = tab
+      for (const other of projectTabOrder) {
+        if (other !== active) markStale(other)
       }
+      if (trigger === 'sync') {
+        if (refreshOnNextSync) {
+          refreshOnNextSync = false
+        } else if (isFresh(syncedAtOf(active))) {
+          return
+        }
+      }
+      refreshTab(active, { force: true })
     }, 150)
   }
 
@@ -307,10 +450,10 @@
     if (!project) return
     const dispose = subscribeProjectEvents(project.identifier, {
       onstatus: setLiveState,
-      onsync: scheduleRefresh,
+      onsync: () => scheduleRefresh('sync'),
       onEvent: (event) => {
         void announceEvent(event)
-        scheduleRefresh()
+        scheduleRefresh('event')
       },
     })
     return () => {
@@ -384,7 +527,7 @@
 
   function onEpicSaved() {
     void reloadEpics()
-    if (tab === 'epics') void loadEpicIssues()
+    if (tab === 'epics') void loadEpicIssues({ silent: epicIssuesLoaded })
   }
 
   function openEpic(epic: Epic) {
@@ -392,7 +535,12 @@
   }
 
   onMount(() => {
+    const onVisibility = () => {
+      if (!document.hidden) refreshOnNextSync = true
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     void loadAll()
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   })
 
   onDestroy(() => {
@@ -501,7 +649,7 @@
         type="button"
         role="tab"
         id="project-tab-issues"
-        aria-controls="project-panel"
+        aria-controls="project-panel-issues"
         onkeydown={onTabKeydown}
         aria-selected={tab === 'issues'}
         tabindex={tab === 'issues' ? 0 : -1}
@@ -518,7 +666,7 @@
         type="button"
         role="tab"
         id="project-tab-board"
-        aria-controls="project-panel"
+        aria-controls="project-panel-board"
         onkeydown={onTabKeydown}
         aria-selected={tab === 'board'}
         tabindex={tab === 'board' ? 0 : -1}
@@ -537,7 +685,7 @@
         type="button"
         role="tab"
         id="project-tab-epics"
-        aria-controls="project-panel"
+        aria-controls="project-panel-epics"
         onkeydown={onTabKeydown}
         aria-selected={tab === 'epics'}
         tabindex={tab === 'epics' ? 0 : -1}
@@ -552,72 +700,93 @@
       </button>
     </div>
 
-    {#key tab}
-      <div
-        id="project-panel"
-        role="tabpanel"
-        aria-labelledby={`project-tab-${tab}`}
-        in:fade={{ duration: motion.reduced ? 0 : 120 }}
-      >
-        {#if tab === 'issues'}
-          <IssueList
-            projectRef={apiRef}
-            {issues}
-            {epics}
-            loading={issuesLoading}
-            error={issuesError}
-            bind:status={statusFilter}
-            bind:priority={priorityFilter}
-            bind:search={search}
-            onreload={() => void loadIssues()}
-            onclear={clearFilters}
-          />
-        {:else if tab === 'board'}
-          {#if boardError}
-            <div class="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
-              {boardError}
-            </div>
-          {/if}
-          {#if boardLoading && boardIssues.length === 0}
-            <div class="grid gap-3 lg:grid-cols-4" aria-hidden="true">
-              {#each Array(4) as _}
-                <div class="h-72 animate-pulse rounded-2xl border border-border bg-[var(--surface-1)] motion-reduce:animate-none"></div>
-              {/each}
-            </div>
-          {:else}
-            <IssueBoard
-              projectRef={apiRef}
-              issues={boardIssues}
-              {epics}
-              movingIds={movingIssueIds}
-              truncated={boardTruncated}
-              onmove={moveBoardIssue}
-              onhidden={showHidden}
-              onopen={openBoardIssue}
-            />
-          {/if}
+    <div
+      id="project-panel-issues"
+      role="tabpanel"
+      aria-labelledby="project-tab-issues"
+      hidden={tab !== 'issues'}
+    >
+      {#if visited.issues}
+        <IssueList
+          projectRef={apiRef}
+          {issues}
+          {epics}
+          loading={issuesLoading}
+          error={issuesError}
+          {statusError}
+          savingStatusIds={statusSavingIds}
+          bind:status={statusFilter}
+          bind:priority={priorityFilter}
+          bind:search={search}
+          onreload={() => void loadIssues()}
+          onclear={clearFilters}
+          onstatuschange={(issue, status) => void changeIssueStatus(issue, status)}
+        />
+      {/if}
+    </div>
+
+    <div
+      id="project-panel-board"
+      role="tabpanel"
+      aria-labelledby="project-tab-board"
+      hidden={tab !== 'board'}
+    >
+      {#if visited.board}
+        {#if boardError}
+          <div class="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+            {boardError}
+          </div>
+        {/if}
+        {#if boardLoading && boardIssues.length === 0}
+          <div class="grid gap-3 lg:grid-cols-4" aria-hidden="true">
+            {#each Array(4) as _}
+              <div class="h-72 animate-pulse rounded-2xl border border-border bg-[var(--surface-1)] motion-reduce:animate-none"></div>
+            {/each}
+          </div>
         {:else}
-          {#if epicIssuesError}
-            <div class="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
-              {epicIssuesError}
-            </div>
-          {/if}
-          {#if epicIssuesTruncated}
-            <p class="mb-3 rounded-lg border border-border bg-[var(--surface-1)] px-3 py-2 text-[11px] text-[var(--text-3)]">
-              Showing task counts from the first 1,000 issues.
-            </p>
-          {/if}
-          <EpicList
+          <IssueBoard
             projectRef={apiRef}
+            issues={boardIssues}
             {epics}
-            issues={epicIssues}
-            loading={false}
-            statsLoading={epicIssuesLoading}
-            onopen={openEpic}
+            movingIds={movingIssueIds}
+            truncated={boardTruncated}
+            onmove={moveBoardIssue}
+            onhidden={showHidden}
+            onopen={openBoardIssue}
           />
         {/if}
-      </div>
-    {/key}
+      {/if}
+    </div>
+
+    <div
+      id="project-panel-epics"
+      role="tabpanel"
+      aria-labelledby="project-tab-epics"
+      hidden={tab !== 'epics'}
+    >
+      {#if visited.epics}
+        {#if epicIssuesError}
+          <div class="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+            {epicIssuesError}
+          </div>
+        {/if}
+        {#if epicIssuesTruncated}
+          <p class="mb-3 rounded-lg border border-border bg-[var(--surface-1)] px-3 py-2 text-[11px] text-[var(--text-3)]">
+            Showing task counts from the first 1,000 issues.
+          </p>
+        {/if}
+        <EpicList
+          projectRef={apiRef}
+          {epics}
+          issues={epicIssues}
+          loading={false}
+          statsLoading={epicIssuesLoading}
+          onopen={openEpic}
+        />
+      {/if}
+    </div>
+
+    <p class="sr-only" role="status" aria-live="polite" data-project-live>{liveMessage}</p>
   </div>
 
   {#if project}

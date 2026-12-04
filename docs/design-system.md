@@ -39,7 +39,7 @@ Do not create a parallel style folder.
 9. Fewer elements per screen. No stat strips or activity feeds in the main shell.
 10. Dark only. No light theme in v0.1.
 11. No React, Radix, dnd-kit, TanStack, date-fns or similar in the Svelte app.
-12. Use `Select.svelte` for status/priority controls. It relies on native `appearance: base-select` with a plain native fallback.
+12. Use `Select.svelte` for status/priority controls. It relies on native `appearance: base-select` with a plain native fallback. Inline list status cells use the `status-select` variant: a status-tinted pill at `--status-cell-w` with the accessible name `Status for <ID>`. It is 26px on fine pointers, 40px on `(pointer: coarse)` and 30px in the native fallback; the picker chevron is omitted so the fixed width never clips the label.
 13. Issue descriptions render Markdown through `MarkdownRenderer`. External images are https-only; GFM tables and task lists are supported; raw HTML is stripped.
 14. Icons use Lucide via `@lucide/svelte`, imported per icon. Primary actions carry icon + label; compact secondary actions are icon-only with an accessible name.
 15. Interactive controls use `cursor: pointer`; disabled controls use `cursor: not-allowed`.
@@ -51,6 +51,7 @@ Do not create a parallel style folder.
 - Semantic: `--status-*`, `--status-*-soft`, `--priority-*`, `--priority-*-soft`, `--epic-done-bg`, `--epic-done-border`, `--agent`, `--danger`. Values live in `app.css`.
 - `--accent` in shadcn is a hover surface, not the brand. Use `--brand` / `bg-primary`.
 - Body text ≥ 4.5:1 on its surface. Amber fills use dark ink.
+- Text selection uses the brand at 32% opacity and keeps `--text` (editor: brand mix with `--text`) so selected text stays readable. The CodeMirror caret uses `--text`; never a raw blue selection or black caret on the dark surface.
 
 ## Type
 
@@ -65,6 +66,7 @@ Do not create a parallel style folder.
 ## Space, shape, glass
 
 - 4px spacing base. Controls 36px; small 30px; large 42px; mobile target 40px.
+- Status cells use `--status-cell-w` (104px) so every status badge has one fixed width; never `w-full`. Badges are 26px tall on fine pointers and 40px on `(pointer: coarse)` to keep the touch target. The inline status editor is the same pill rendered as a native select, so width matches and heights stay identical on `base-select` browsers (30px in the native fallback).
 - Radii: 6 / 8 / 10 / 12 / 16 / 20 / 28 / full. Controls 8-10, cards 12-20, dialogs 16.
 - Glass: white 6.5% → 2.2%, 1px border, `blur(20px) saturate(140%)`, inset top highlight.
 - Blur only on large surfaces. Cap at two blurred layers per screen; never blur scrolling lists.
@@ -77,7 +79,7 @@ Do not create a parallel style folder.
 - Sidebar: brand, workspace views, a Projects disclosure listing each project with its logo/emoji, then Settings. The disclosure is open by default on Projects routes and collapses on Settings; the Projects link and the chevron are separate controls. Keep agent/idle detail out of the default sidebar.
 - Top bar: breadcrumb, one live/SSE state, one primary action (`New issue`). The shell shows one quiet `LiveIndicator` (connecting, live, offline, token required) while a project stream is active.
 - Project header: logo, title, status icon + label, one quiet meta line. Issue lists lead with a split ID (muted project prefix, highlighted number), tinted status cell, priority badge, then title.
-- List: flat rows on the page surface, no glass panel. `Group by` supports None, Epic, Status and Agent; group headers are quiet full-width bands with icon, label and count. Persist the choice in localStorage.
+- List: flat rows on the page surface, no glass panel. `Group by` supports None, Epic, Status and Agent; group headers are quiet full-width bands with icon, label and count. Persist the choice in localStorage. In Epic grouping each epic header carries an icon-only pin (24px, 40px on coarse pointers) with `aria-pressed` and a filled/outline glyph, so state never relies on colour alone. Pinned epics sort above unpinned ones. Multiple epics can be pinned; they keep the epic list's relative order, never click order. Pins are stored per project identifier in localStorage, are epic-only, and the `No epic` bucket is never pinnable. Empty groups, pinned or not, stay hidden.
 - Board: four exact columns `Todo`, `In Progress`, `In Review`, `Done`; counts in headers. Backlog can be shown as an optional fifth column via a labelled checkbox persisted in localStorage; Canceled stays reachable from the card move menu. Cards show split ID, title, priority and one owner/category at most. Done previews the first 10 cards with `See all` / `Show less`. No glass on cards or scrolling columns.
 - Epics: 1-column mobile, 2-column desktop. Card shows title, updated time, large tinted status, plain 2-line description excerpt, a prominent done/total and percentage, an 8px native `<progress>` rail, and number-first task counts per status (one labelled number stack per status, no split bar). Done epics recede with a desaturated green-tinted surface and muted text while the green status badge and fill stay as the done cue. The card has a single stretched title link and no actions; Edit/Delete live in the epic detail view, which also renders the full Markdown description and task table.
 - Mobile: board snaps horizontally and exposes the move menu; tables stack; drawer nav. The emoji picker is a bottom sheet below 640px and an anchored popover above it.
@@ -86,15 +88,16 @@ Do not create a parallel style folder.
 
 - Buttons: primary amber fill + dark ink; secondary flat + border; ghost text; danger red tint. One primary action per view. Loading keeps its label. Icon + label for primary actions; icon-only secondary actions need `aria-label`.
 - Inputs: 36px, 10px radius, `surface-1`, visible labels, amber focus ring.
-- Status/priority: use `StatusCell`, `PriorityBadge`, `ProjectStatusBadge`, `EpicStatusBadge`. Use `Select` for status/priority controls. Do not recreate their CSS inline. Priority badges are 26px with a soft tone background, tone icon and tone text; keep the label.
+- Status/priority: use `StatusCell`, `PriorityBadge`, `ProjectStatusBadge`, `EpicStatusBadge`. Use `Select` for status/priority controls. Do not recreate their CSS inline. Status cells keep a fixed `--status-cell-w` width across every status and cell; the label truncates only as a safety net. In list views the status cell is a `Select.status-select` pill that saves on change with an optimistic patch, reverts and announces politely on failure, and returns focus to the same issue's pill. Priority badges are 26px with a soft tone background, tone icon and tone text; keep the label.
 - Cards: glass only for large items; project and epic cards use 20px padding with 16–24px between header, description and progress groups. Project card: logo, name, ID, status icon + label, an 8px progress rail, a prominent done/total and epic count, updated time. Epic card: as described under Layout, with a single stretched title link and no edit/delete controls.
 - Progress: use native `<progress class="tablon-progress">` with an accessible label. The rail is `--progress-h` (8px); amber fill is the default, Done epic/project fills use `--status-done`, and value changes animate except under reduced motion.
 - Status counts: use `IssueStatusCounts` for epic cards and epic detail. It renders one label-above-number stack per present status with a tone dot; do not recreate a split status bar.
 - Project identity: use `LogoPicker` for the eight approved gradient pairs or a custom gradient, and `EmojiPicker` for the optional emoji. `LogoPicker` keeps the custom maker behind a ninth Custom option and uses native radios. `EmojiPicker` is a searchable, categorised grid with recents, a custom emoji input and `aria-pressed` selection; it opens as a bottom sheet below 640px. Selection is never conveyed by colour alone.
 - Issue detail: the main title/description column sits directly on the page canvas with no glass shell; only the properties and comment items use quiet surface panels.
-- Markdown: `MarkdownRenderer` for read mode and preview; `MarkdownEditor` for editing. Task checkboxes toggle the source; https images, tables and task lists are allowed; malformed HTML is sanitized.
-- Editor: CodeMirror 6 core with custom Markdown decorations. No textarea editing surface. Headings, emphasis, inline code, links, lists and fenced blocks are styled in source while the Markdown markers stay visible. Keep the editor in the lazy IssueView chunk.
+- Markdown: `MarkdownRenderer` for read mode and preview; `MarkdownEditor` for editing. Task checkboxes toggle the source; https images, tables and task lists are allowed; malformed HTML is sanitized. Unordered lists show `disc` / `circle` / `square` by depth and ordered lists `decimal` / `lower-alpha` / `lower-roman`; markers inherit body text color with no separate token, and task lists stay marker-less with checkboxes.
+- Editor: CodeMirror 6 core with custom Markdown decorations. No textarea editing surface. Headings, emphasis, inline code, links, lists and fenced blocks are styled in source while the Markdown markers stay visible. Keep the editor in the lazy IssueView chunk. The drawn caret and focused selection follow the Color rule above, including in comment editors.
 - Code blocks: insert through `CodeBlockDialog` with an optional language. Rendered blocks get a language header and Copy action. No language-specific syntax highlighting in v0.1.
+- Issue identity copy: `CopyIdButton` sits 8px beside the ID in list tables, stacked mobile rows and the issue detail header. It is an icon-only 24px target (40px on coarse pointers) that copies only the identifier, swaps Copy→Check for about 1.6s, announces politely and never navigates the row. The ID text stays plain and selectable.
 - Comments: full-width section on issue detail, chronological, agent chip or `Local`, edited marker, inline Markdown edit, confirm delete, compact composer.
 - Board interactions: native HTML5 drag on desktop; every card also has a 40px move menu with all six statuses; `Alt+ArrowLeft/Right` moves across visible columns and restores focus.
 - Native dialog: `<dialog>` with `showModal()`, accessible name, `closedby="any"`, `<form method="dialog">`. No manual focus trap or Esc handler. Visible close button. Entry motion uses `@starting-style`, `transition-behavior: allow-discrete` and `overlay`.
@@ -107,7 +110,7 @@ Do not create a parallel style folder.
 - Durations: 120 / 180 / 240 / 320ms. Standard `cubic-bezier(.2,.8,.2,1)`, enter `cubic-bezier(.16,1,.3,1)`.
 - Animate opacity and transform only. No decorative loops or scroll-jacking.
 - One exception for completion feedback: moving an issue to Done on the board may fire a one-shot canvas confetti burst (~1.2s, pointer-events none, aria-hidden). It is skipped entirely when reduced motion is requested.
-- Route content enters with a 6px/180ms fade-slide; tabs use a 120ms fade; dialogs, drawers and select pickers use top-layer entry motion.
+- Route content enters with a 6px/180ms fade-slide. Project tab panels stay mounted and keep grouping, pins, filters, the current rows and focus, so switching between Issues, Board and Epics does not remount content or replay entry motion. The window scroll is never explicitly reset, but a shorter target panel can clamp it. Dialogs, drawers and select pickers use top-layer entry motion.
 - After route changes, scroll to the top and focus the new page heading/region.
 - Reduced motion: remove spatial transforms, shorten fades, keep color transitions. Never apply a global `animation-duration: .01ms` reset.
 
@@ -120,7 +123,9 @@ Do not create a parallel style folder.
 - Tables and Markdown tables expose a region, caption/label and keyboard scrolling.
 - Custom selects use the native select keyboard contract; unsupported browsers get the native picker.
 - SSE updates use a polite live region; do not block the UI when the stream is unavailable. Announce issue/comment changes only while the document is visible.
+- Returning to a browser tab or switching project tabs reconciles in the background: no skeleton, no scroll or focus reset, no announcement. A visibility return always reconciles the active tab silently (events may have been missed); inactive tabs are marked stale and refreshed when selected. A tab switch skips the request when the target tab is loaded and synced within the last five seconds.
 - CodeMirror content is labelled (`aria-label`) and keyboard operable. Copy feedback uses a polite status, not a toast.
+- Copy actions keep a stable accessible name (`Copy issue id <ID>`), keep focus on the control, and announce success or failure through a polite status. The button is never nested in a link.
 
 ## Svelte 5
 
@@ -136,9 +141,14 @@ Do not create a parallel style folder.
 - [ ] No left color accent bar.
 - [ ] Glass only on large surfaces; chips and badges flat.
 - [ ] Issue status uses a tinted status cell with icon + label; priority uses a soft tinted icon + label badge.
-- [ ] Status/priority selects use `Select` and keep visible labels.
+- [ ] Status badges share `--status-cell-w` in every viewport and cell; the cell never stretches the badge and no label is clipped.
+- [ ] Status/priority selects use `Select` and keep visible labels. Inline list status pills are keyboard operable, labelled `Status for <ID>`, keep focus after a change, and announce failures politely.
+- [ ] The inline status pill matches the badge width and pointer heights; a failed save reverts the cell without moving the layout.
 - [ ] Issue IDs render as plain split text: muted project prefix, highlighted number.
+- [ ] Issue IDs in list tables, stacked rows and issue detail have an adjacent copy button that copies only the identifier, swaps to Check and does not navigate.
 - [ ] List grouping, the optional Backlog column and the Done preview keep localStorage preferences and remain keyboard accessible.
+- [ ] Epic pins are keyboard operable, expose `aria-pressed`, sort pinned epics first in epic order, persist per project in localStorage and never render an empty pinned header.
+- [ ] Project and browser tab switches preserve grouping, pins, filters and focus without skeletons or remounts; SSE events and reconnects reconcile silently, and tab switches skip tabs synced in the last five seconds.
 - [ ] Epic cards and epic detail show a prominent done/total, a `tablon-progress` rail and `IssueStatusCounts`; no split status bar remains.
 - [ ] Done epic cards are visibly muted; epic cards have no actions, while the detail view owns Edit/Delete.
 - [ ] Project cards use the same progress rail and prominent done/total; project create/settings expose `LogoPicker` (curated or custom) and `EmojiPicker`.
@@ -146,6 +156,7 @@ Do not create a parallel style folder.
 - [ ] The Projects disclosure is open on Projects routes, collapses on Settings, lists logo/emoji rows and marks the active project with `aria-current`.
 - [ ] Issue detail's main column has no glass shell; properties and comments keep their surface panels.
 - [ ] Markdown descriptions sanitize HTML, allow https images, and support tables and task lists.
+- [ ] Markdown list markers render by depth, task lists stay marker-less, and the editor caret and selection are readable on the dark surface.
 - [ ] Route entry/top-layer motion respects reduced motion and focus moves to the new heading.
 - [ ] One primary action per view; fewer elements than the last pass.
 - [ ] 360, 390 and 768px checked; no horizontal overflow.

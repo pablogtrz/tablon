@@ -34,3 +34,28 @@ export function readBooleanPreference(key: string, fallback = false): boolean {
 export function writeBooleanPreference(key: string, value: boolean): void {
   writePreference(key, value ? 'true' : 'false')
 }
+
+/** Best-effort string list. Missing, corrupt, non-array or mixed values degrade to a clean list. */
+export function readStringArrayPreference(key: string): string[] {
+  const raw = readPreference(key)
+  if (raw === null) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(parsed)) return []
+  const seen = new Set<string>()
+  const values: string[] = []
+  for (const value of parsed) {
+    if (typeof value !== 'string' || value === '' || seen.has(value)) continue
+    seen.add(value)
+    values.push(value)
+  }
+  return values
+}
+
+export function writeStringArrayPreference(key: string, values: string[]): void {
+  writePreference(key, JSON.stringify(values))
+}

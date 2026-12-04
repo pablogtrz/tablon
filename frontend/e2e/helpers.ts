@@ -56,10 +56,16 @@ export async function createIssue(
   title: string,
   status = 'todo',
   epicId?: string,
+  description?: string,
 ): Promise<TestIssue> {
   const response = await request.post(`${API_URL}/api/v1/projects/${projectId}/issues`, {
     headers: authHeaders(),
-    data: { title, status, ...(epicId ? { epic_id: epicId } : {}) },
+    data: {
+      title,
+      status,
+      ...(epicId ? { epic_id: epicId } : {}),
+      ...(description ? { description } : {}),
+    },
   })
   if (!response.ok()) {
     throw new Error(`create issue failed: ${response.status()} ${await response.text()}`)

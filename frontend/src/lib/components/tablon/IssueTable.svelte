@@ -1,10 +1,11 @@
 <script lang="ts">
   import AgentChip from './AgentChip.svelte'
+  import CopyIdButton from './CopyIdButton.svelte'
   import IssueId from './IssueId.svelte'
   import PriorityBadge from './PriorityBadge.svelte'
   import StatusCell from './StatusCell.svelte'
   import { issuePath, navigate } from '$lib/router.svelte'
-  import type { Epic, Issue } from '$lib/types'
+  import type { Epic, Issue, IssueStatus } from '$lib/types'
 
   let {
     projectRef,
@@ -14,6 +15,8 @@
     showHeaders = true,
     showEpicColumn = true,
     showAgentColumn = true,
+    onstatuschange,
+    savingStatusIds = [],
   }: {
     projectRef: string
     issues: Issue[]
@@ -22,6 +25,8 @@
     showHeaders?: boolean
     showEpicColumn?: boolean
     showAgentColumn?: boolean
+    onstatuschange?: (issue: Issue, status: IssueStatus) => void
+    savingStatusIds?: string[]
   } = $props()
 
   const epicMap = $derived(new Map(epics.map((epic) => [epic.id, epic.title])))
@@ -44,7 +49,7 @@
     {#if showHeaders}
       <thead class="border-b border-border text-[11px] font-medium text-[var(--text-3)]">
         <tr>
-          <th scope="col" class="w-28 px-3 py-2.5">ID</th>
+          <th scope="col" class="w-36 px-3 py-2.5">ID</th>
           <th scope="col" class="w-36 px-3 py-2.5">Status</th>
           <th scope="col" class="w-32 px-3 py-2.5">Priority</th>
           <th scope="col" class="px-3 py-2.5">Issue</th>
@@ -60,17 +65,32 @@
     <tbody>
       {#each issues as issue (issue.id)}
         {@const href = issuePath(projectRef, issue.identifier)}
-        <tr class="border-t border-white/[.045] transition-colors hover:bg-white/[.035]">
+        {@const saving = savingStatusIds.includes(issue.id)}
+        <tr
+          class="border-t border-white/[.045] transition-colors hover:bg-white/[.035]"
+          data-issue-id={issue.id}
+          data-saving={saving || undefined}
+        >
           <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-normal">
-            <a
-              {href}
-              class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={(event) => open(event, href)}
-            >
-              <IssueId identifier={issue.identifier} />
-            </a>
+            <div class="flex items-center gap-2">
+              <a
+                {href}
+                class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onclick={(event) => open(event, href)}
+              >
+                <IssueId identifier={issue.identifier} />
+              </a>
+              <CopyIdButton value={issue.identifier} />
+            </div>
           </th>
-          <td class="px-3 py-2.5"><StatusCell status={issue.status} /></td>
+          <td class="px-3 py-2.5">
+            <StatusCell
+              status={issue.status}
+              label={`Status for ${issue.identifier}`}
+              disabled={saving}
+              onchange={onstatuschange ? (next) => onstatuschange(issue, next) : undefined}
+            />
+          </td>
           <td class="whitespace-nowrap px-3 py-2.5"><PriorityBadge priority={issue.priority} /></td>
           <td class="max-w-[34rem] px-3 py-2.5">
             <a
@@ -104,29 +124,48 @@
 <ul class="divide-y divide-white/[.045] sm:hidden" aria-label={caption}>
   {#each issues as issue (issue.id)}
     {@const href = issuePath(projectRef, issue.identifier)}
-    <li>
+    {@const saving = savingStatusIds.includes(issue.id)}
+    <li
+      class="px-1 py-3 transition-colors hover:bg-white/[.03]"
+      data-issue-id={issue.id}
+      data-saving={saving || undefined}
+    >
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="flex items-center gap-2">
+          <a
+            {href}
+            class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onclick={(event) => open(event, href)}
+          >
+            <IssueId identifier={issue.identifier} />
+          </a>
+          <CopyIdButton value={issue.identifier} />
+        </span>
+        <StatusCell
+          status={issue.status}
+          label={`Status for ${issue.identifier}`}
+          disabled={saving}
+          onchange={onstatuschange ? (next) => onstatuschange(issue, next) : undefined}
+        />
+        <PriorityBadge priority={issue.priority} />
+      </div>
       <a
         {href}
-        class="block cursor-pointer px-1 py-3 outline-none transition-colors hover:bg-white/[.03] focus-visible:ring-2 focus-visible:ring-ring"
+        class="mt-2 block cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onclick={(event) => open(event, href)}
       >
-        <div class="flex flex-wrap items-center gap-1.5">
-          <IssueId identifier={issue.identifier} />
-          <StatusCell status={issue.status} class="w-auto" />
-          <PriorityBadge priority={issue.priority} />
-        </div>
-        <h3 class="mt-2 text-sm font-medium leading-snug">{issue.title}</h3>
-        {#if (showEpicColumn && issue.epic_id) || (showAgentColumn && issue.agent_id)}
-          <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
-            {#if showEpicColumn && issue.epic_id}
-              <span class="truncate">{epicTitle(issue.epic_id)}</span>
-            {/if}
-            {#if showAgentColumn && issue.agent_id}
-              <AgentChip agentId={issue.agent_id} />
-            {/if}
-          </div>
-        {/if}
+        <h3 class="text-sm font-medium leading-snug">{issue.title}</h3>
       </a>
+      {#if (showEpicColumn && issue.epic_id) || (showAgentColumn && issue.agent_id)}
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
+          {#if showEpicColumn && issue.epic_id}
+            <span class="truncate">{epicTitle(issue.epic_id)}</span>
+          {/if}
+          {#if showAgentColumn && issue.agent_id}
+            <AgentChip agentId={issue.agent_id} />
+          {/if}
+        </div>
+      {/if}
     </li>
   {/each}
 </ul>

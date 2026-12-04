@@ -64,6 +64,53 @@ describe('issue grouping', () => {
     expect(groups[2].issues.map((item) => item.id)).toEqual(['3', '4'])
   })
 
+  it('floats pinned epics first and keeps each group stable', () => {
+    const pinned = new Set(['epic-c'])
+    const many = [epic('epic-a', 'Alpha'), epic('epic-b', 'Beta'), epic('epic-c', 'Gamma')]
+    const issues = [
+      issue('1', 'todo', 'epic-a'),
+      issue('2', 'todo', 'epic-b'),
+      issue('3', 'todo', 'epic-c'),
+      issue('4', 'todo'),
+    ]
+    const groups = groupIssues(issues, 'epic', many, pinned)
+    expect(groups.map((group) => group.key)).toEqual(['epic-c', 'epic-a', 'epic-b', 'no-epic'])
+  })
+
+  it('keeps multiple pins in epic order rather than click order', () => {
+    const many = [epic('epic-a', 'Alpha'), epic('epic-b', 'Beta'), epic('epic-c', 'Gamma')]
+    const issues = [
+      issue('1', 'todo', 'epic-a'),
+      issue('2', 'todo', 'epic-b'),
+      issue('3', 'todo', 'epic-c'),
+    ]
+    // Gamma was pinned before Beta; the epic list order wins.
+    const groups = groupIssues(issues, 'epic', many, new Set(['epic-c', 'epic-b']))
+    expect(groups.map((group) => group.key)).toEqual(['epic-b', 'epic-c', 'epic-a'])
+  })
+
+  it('never pins the no-epic bucket and ignores unknown epic ids', () => {
+    const issues = [
+      issue('1', 'todo', 'epic-a'),
+      issue('2', 'todo', 'epic-b'),
+      issue('3', 'todo'),
+    ]
+    const groups = groupIssues(issues, 'epic', epics, new Set(['no-epic', 'missing-epic']))
+    expect(groups.map((group) => group.key)).toEqual(['epic-a', 'epic-b', 'no-epic'])
+  })
+
+  it('leaves non-epic grouping modes unaffected by pins', () => {
+    const issues = [issue('1', 'todo', null, 'zeta'), issue('2', 'done', null, 'alpha')]
+    const pinned = new Set(['epic-a'])
+    expect(groupIssues(issues, 'none', epics, pinned)).toEqual(groupIssues(issues, 'none', epics))
+    expect(groupIssues(issues, 'status', epics, pinned)).toEqual(
+      groupIssues(issues, 'status', epics),
+    )
+    expect(groupIssues(issues, 'agent', epics, pinned)).toEqual(
+      groupIssues(issues, 'agent', epics),
+    )
+  })
+
   it('groups by agent alphabetically and keeps unassigned last', () => {
     const issues = [
       issue('1', 'todo', null, 'zeta'),

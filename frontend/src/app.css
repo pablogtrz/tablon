@@ -66,6 +66,9 @@
   --status-done-soft: rgba(110, 231, 176, 0.14);
   --status-canceled-soft: rgba(124, 135, 129, 0.12);
 
+  /* Status cell geometry — fixed width so every badge matches; 104 fits "In Progress" */
+  --status-cell-w: 104px;
+
   /* Priority */
   --priority-urgent: #ff6b6b;
   --priority-high: #ff9a62;
@@ -284,7 +287,7 @@
 
   ::selection {
     background: rgba(255, 164, 67, 0.32);
-    color: #fff;
+    color: var(--text);
   }
 
   :focus-visible {
@@ -435,6 +438,10 @@ select.rich-select:hover {
   background-color: var(--surface-2);
 }
 
+select.rich-select:disabled {
+  cursor: not-allowed;
+}
+
 select.rich-select:focus-visible {
   border-color: var(--brand);
   outline: none;
@@ -563,6 +570,42 @@ select.rich-select .select-option-dot {
   }
 }
 
+/* Status pill — a rich select dressed as a StatusCell. Width and pointer heights
+   mirror the read-only badge; the picker chevron is omitted so the fixed
+   --status-cell-w never clips the label. The tone/soft pair is set by the
+   StatusCell wrapper. */
+select.rich-select.status-select {
+  width: var(--status-cell-w);
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background-color: var(--soft);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+select.rich-select.status-select:hover {
+  background-color: color-mix(in srgb, var(--tone) 12%, var(--soft));
+}
+
+select.rich-select.status-select::picker-icon {
+  display: none;
+}
+
+@supports (appearance: base-select) {
+  select.rich-select.status-select {
+    height: 26px;
+  }
+}
+
+@media (pointer: coarse) {
+  select.rich-select.status-select {
+    height: 40px;
+  }
+}
+
 /* Markdown prose */
 .markdown-body {
   color: var(--text);
@@ -613,6 +656,42 @@ select.rich-select .select-option-dot {
 .markdown-body ol {
   margin: 0.5em 0 0.9em;
   padding-left: 1.35em;
+}
+
+/* Markers follow nesting depth, not the parent list type, so a numbered
+   sub-list inside a bullet list still uses the second-level ordered marker. */
+.markdown-body ul {
+  list-style: disc;
+}
+
+.markdown-body :is(ul, ol) ul {
+  list-style: circle;
+}
+
+.markdown-body :is(ul, ol) :is(ul, ol) ul {
+  list-style: square;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body :is(ul, ol) ol {
+  list-style: lower-alpha;
+}
+
+.markdown-body :is(ul, ol) :is(ul, ol) ol {
+  list-style: lower-roman;
+}
+
+.markdown-body li::marker {
+  color: inherit;
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin-top: 0.2em;
+  margin-bottom: 0.2em;
 }
 
 .markdown-body li {

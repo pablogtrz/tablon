@@ -29,6 +29,7 @@ export function groupIssues(
   issues: Issue[],
   groupBy: ListGroupBy,
   epics: Epic[],
+  pinnedEpicIds: ReadonlySet<string> = new Set(),
 ): IssueGroup[] {
   if (groupBy === 'none') {
     return [{ key: 'all', label: 'All issues', issues, kind: 'all' }]
@@ -54,6 +55,12 @@ export function groupIssues(
         kind: 'epic' as const,
       }))
       .filter((group) => group.issues.length > 0)
+
+    // Pinned epics float to the top but keep their `epics[]` order (Array#sort is
+    // stable), so multiple pins never depend on the order they were clicked.
+    groups.sort(
+      (a, b) => Number(pinnedEpicIds.has(b.key)) - Number(pinnedEpicIds.has(a.key)),
+    )
 
     const known = new Set(epicByID.keys())
     const unassigned = issues.filter((issue) => !issue.epic_id || !known.has(issue.epic_id))

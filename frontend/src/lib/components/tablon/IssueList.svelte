@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Layers from '@lucide/svelte/icons/layers'
+  import Pin from '@lucide/svelte/icons/pin'
   import Search from '@lucide/svelte/icons/search'
   import AgentChip from './AgentChip.svelte'
   import Button from './Button.svelte'
@@ -9,10 +10,10 @@
   import { ANY_PRIORITY_OPTION, ANY_STATUS_OPTION, ISSUE_STATUS_META, ISSUE_STATUS_OPTIONS, PRIORITY_OPTIONS } from '$lib/meta'
   import { groupIssues, isListGroupBy, LIST_GROUP_BY_LABELS, LIST_GROUP_BY_OPTIONS } from '$lib/issue-grouping'
   import type { ListGroupBy } from '$lib/issue-grouping'
-  import { readPreference, writePreference } from '$lib/preferences'
+  import { readPreference, readStringArrayPreference, writePreference, writeStringArrayPreference } from '$lib/preferences'
   import { inputClass } from '$lib/ui'
   import { cn } from '$lib/utils'
-  import type { Epic, Issue } from '$lib/types'
+  import type { Epic, Issue, IssueStatus } from '$lib/types'
 
   let {
     projectRef,
@@ -20,28 +21,40 @@
     epics,
     loading,
     error,
+    statusError = '',
+    savingStatusIds = [],
     status = $bindable(''),
     priority = $bindable(''),
     search = $bindable(''),
     onreload,
     onclear,
+    onstatuschange,
   }: {
     projectRef: string
     issues: Issue[]
     epics: Epic[]
     loading: boolean
     error: string
+    statusError?: string
+    savingStatusIds?: string[]
     status?: string
     priority?: string
     search?: string
     onreload: () => void
     onclear: () => void
+    onstatuschange?: (issue: Issue, status: IssueStatus) => void
   } = $props()
 
   let groupBy = $state<ListGroupBy>('none')
+  let pinnedEpicIds = $state<string[]>([])
 
+  function pinKey(ref: string) {
+    return `list.pinnedEpics.${ref}`
+  }
+
+  const pinnedSet = $derived(new Set(pinnedEpicIds))
   const hasFilters = $derived(Boolean(status || priority || search.trim()))
-  const groups = $derived(groupIssues(issues, groupBy, epics))
+  const groups = $derived(groupIssues(issues, groupBy, epics, pinnedSet))
   const grouped = $derived(groupBy !== 'none')
   const showEpicColumn = $derived(groupBy !== 'epic')
   const showAgentColumn = $derived(groupBy !== 'agent')
@@ -55,6 +68,31 @@
     groupBy = value
     writePreference('list.groupBy', value)
   }
+
+  function togglePin(epicID: string) {
+    const focusedPin =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? (document.activeElement.closest('[data-pin-epic]') as HTMLElement | null)
+        : null
+    const hadFocus = focusedPin?.dataset.pinEpic === epicID
+    const next = pinnedEpicIds.includes(epicID)
+      ? pinnedEpicIds.filter((id) => id !== epicID)
+      : [...pinnedEpicIds, epicID]
+    pinnedEpicIds = next
+    writeStringArrayPreference(pinKey(projectRef), next)
+    // Reordering moves the focused section in the DOM, which can drop focus.
+    if (hadFocus) {
+      void tick().then(() => {
+        const button = document.querySelector<HTMLElement>(`[data-pin-epic="${epicID}"]`)
+        button?.focus()
+      })
+    }
+  }
+
+  // Load pins on mount and re-read when the route swaps projects without remounting this list.
+  $effect(() => {
+    pinnedEpicIds = readStringArrayPreference(pinKey(projectRef))
+  })
 
   onMount(() => {
     const saved = readPreference('list.groupBy')
@@ -93,6 +131,7 @@
     <label class="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
       Group by
       <Select
+        id="issue-list-group-by"
         value={groupBy}
         options={groupOptions}
         class="min-w-32"
@@ -136,7 +175,18 @@
   </div>
 {/if}
 
-{#if loading}
+{#if statusError}
+  <div
+    class="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+    role="status"
+    aria-live="polite"
+    data-status-error
+  >
+    {statusError}
+  </div>
+{/if}
+
+{#if loading && issues.length === 0}
   <div class="mt-4 space-y-2" aria-hidden="true">
     {#each Array(4) as _}
       <div class="h-11 animate-pulse rounded-lg bg-[var(--surface-1)] motion-reduce:animate-none"></div>
@@ -163,11 +213,14 @@
         showHeaders
         {showEpicColumn}
         {showAgentColumn}
+        {savingStatusIds}
+        {onstatuschange}
       />
     {:else}
       <div class="space-y-6">
         {#each groups as group, index (group.key)}
           {@const statusMeta = group.kind === 'status' ? ISSUE_STATUS_META[group.key as keyof typeof ISSUE_STATUS_META] : null}
+          {@const pinned = group.kind === 'epic' && pinnedSet.has(group.key)}
           <section aria-labelledby={`issue-group-${index}`}>
             <div class="flex items-center gap-2 border-b border-border py-2">
               {#if statusMeta}
@@ -188,6 +241,27 @@
               <span class="tnum rounded-full bg-white/[.06] px-1.5 py-0.5 text-[10px] text-[var(--text-3)]">
                 {group.issues.length}
               </span>
+              {#if group.kind === 'epic'}
+                <button
+                  type="button"
+                  class={cn(
+                    'ml-auto inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-[5px] text-[var(--text-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [@media(pointer:coarse)]:size-10',
+                    pinned && 'text-primary',
+                  )}
+                  aria-pressed={pinned}
+                  aria-label={`${pinned ? 'Unpin' : 'Pin'} epic ${group.label}`}
+                  data-pin-epic={group.key}
+                  data-pinned={pinned}
+                  onclick={() => togglePin(group.key)}
+                >
+                  <Pin
+                    size={13}
+                    strokeWidth={1.8}
+                    fill={pinned ? 'currentColor' : 'none'}
+                    aria-hidden="true"
+                  />
+                </button>
+              {/if}
             </div>
             <IssueTable
               {projectRef}
@@ -197,6 +271,8 @@
               showHeaders={false}
               {showEpicColumn}
               {showAgentColumn}
+              {savingStatusIds}
+              {onstatuschange}
             />
           </section>
         {/each}
