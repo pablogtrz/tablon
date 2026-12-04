@@ -154,6 +154,33 @@ test.describe('status update from the list', () => {
     await expect(control).toBeFocused()
   })
 
+  test('locks the pill while a save is in flight so a second change cannot desync', async ({ page }) => {
+    let patches = 0
+    await page.route('**/api/v1/issues/*/status', async (route) => {
+      patches += 1
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      await route.continue()
+    })
+
+    await page.goto(`/projects/${project.identifier}`)
+    const control = pill(page)
+    await expect(control).toHaveValue('todo')
+
+    await control.selectOption('done')
+    // The optimistic pill is disabled until the request settles, so the dropped
+    // second change can never leave the select showing a status the API rejected.
+    await expect(control).toBeDisabled()
+    await expect(control.selectOption('in-progress', { timeout: 200 })).rejects.toThrow()
+    await expect(control).toHaveValue('done')
+    await expect(control).toBeEnabled()
+    await expect(control).toHaveValue('done')
+    await expect(control).toBeFocused()
+    expect(patches).toBe(1)
+
+    await page.reload()
+    await expect(pill(page)).toHaveValue('done')
+  })
+
   test('keeps the pill at one width and the page overflow-free from 360 to 1440', async ({ page }) => {
     await page.goto(`/projects/${project.identifier}`)
 

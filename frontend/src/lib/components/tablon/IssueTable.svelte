@@ -87,6 +87,7 @@
             <StatusCell
               status={issue.status}
               label={`Status for ${issue.identifier}`}
+              disabled={saving}
               onchange={onstatuschange ? (next) => onstatuschange(issue, next) : undefined}
             />
           </td>
@@ -143,6 +144,7 @@
         <StatusCell
           status={issue.status}
           label={`Status for ${issue.identifier}`}
+          disabled={saving}
           onchange={onstatuschange ? (next) => onstatuschange(issue, next) : undefined}
         />
         <PriorityBadge priority={issue.priority} />
