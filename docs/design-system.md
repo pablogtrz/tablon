@@ -66,6 +66,7 @@ Do not create a parallel style folder.
 ## Space, shape, glass
 
 - 4px spacing base. Controls 36px; small 30px; large 42px; mobile target 40px.
+- Status cells use `--status-cell-w` (104px) so every status badge has one fixed width; never `w-full`. Badges are 26px tall on fine pointers and 40px on `(pointer: coarse)` to keep the touch target.
 - Radii: 6 / 8 / 10 / 12 / 16 / 20 / 28 / full. Controls 8-10, cards 12-20, dialogs 16.
 - Glass: white 6.5% → 2.2%, 1px border, `blur(20px) saturate(140%)`, inset top highlight.
 - Blur only on large surfaces. Cap at two blurred layers per screen; never blur scrolling lists.
@@ -87,7 +88,7 @@ Do not create a parallel style folder.
 
 - Buttons: primary amber fill + dark ink; secondary flat + border; ghost text; danger red tint. One primary action per view. Loading keeps its label. Icon + label for primary actions; icon-only secondary actions need `aria-label`.
 - Inputs: 36px, 10px radius, `surface-1`, visible labels, amber focus ring.
-- Status/priority: use `StatusCell`, `PriorityBadge`, `ProjectStatusBadge`, `EpicStatusBadge`. Use `Select` for status/priority controls. Do not recreate their CSS inline. Priority badges are 26px with a soft tone background, tone icon and tone text; keep the label.
+- Status/priority: use `StatusCell`, `PriorityBadge`, `ProjectStatusBadge`, `EpicStatusBadge`. Use `Select` for status/priority controls. Do not recreate their CSS inline. Status cells keep a fixed `--status-cell-w` width across every status and cell; the label truncates only as a safety net. Priority badges are 26px with a soft tone background, tone icon and tone text; keep the label.
 - Cards: glass only for large items; project and epic cards use 20px padding with 16–24px between header, description and progress groups. Project card: logo, name, ID, status icon + label, an 8px progress rail, a prominent done/total and epic count, updated time. Epic card: as described under Layout, with a single stretched title link and no edit/delete controls.
 - Progress: use native `<progress class="tablon-progress">` with an accessible label. The rail is `--progress-h` (8px); amber fill is the default, Done epic/project fills use `--status-done`, and value changes animate except under reduced motion.
 - Status counts: use `IssueStatusCounts` for epic cards and epic detail. It renders one label-above-number stack per present status with a tone dot; do not recreate a split status bar.
@@ -137,6 +138,7 @@ Do not create a parallel style folder.
 - [ ] No left color accent bar.
 - [ ] Glass only on large surfaces; chips and badges flat.
 - [ ] Issue status uses a tinted status cell with icon + label; priority uses a soft tinted icon + label badge.
+- [ ] Status badges share `--status-cell-w` in every viewport and cell; the cell never stretches the badge and no label is clipped.
 - [ ] Status/priority selects use `Select` and keep visible labels.
 - [ ] Issue IDs render as plain split text: muted project prefix, highlighted number.
 - [ ] List grouping, the optional Backlog column and the Done preview keep localStorage preferences and remain keyboard accessible.

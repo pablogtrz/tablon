@@ -66,6 +66,9 @@
   --status-done-soft: rgba(110, 231, 176, 0.14);
   --status-canceled-soft: rgba(124, 135, 129, 0.12);
 
+  /* Status cell geometry — fixed width so every badge matches; 104 fits "In Progress" */
+  --status-cell-w: 104px;
+
   /* Priority */
   --priority-urgent: #ff6b6b;
   --priority-high: #ff9a62;

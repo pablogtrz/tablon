@@ -112,7 +112,7 @@
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <IssueId identifier={issue.identifier} />
-          <StatusCell status={issue.status} class="w-auto" />
+          <StatusCell status={issue.status} />
           <PriorityBadge priority={issue.priority} />
         </div>
         <h3 class="mt-2 text-sm font-medium leading-snug">{issue.title}</h3>

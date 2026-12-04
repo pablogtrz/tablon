@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   createEpic,
   createIssue,
@@ -81,6 +81,85 @@ test.describe('list and board preferences', () => {
     await expect(epics).toBeFocused()
     await expect(epics).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'project-tab-epics')
+  })
+})
+
+test.describe('status cell sizing', () => {
+  let project: TestProject
+  const statuses = ['backlog', 'todo', 'in-progress', 'in-review', 'done', 'canceled'] as const
+
+  test.beforeEach(async ({ page, request }) => {
+    project = await createProject(request, 'Status sizing project')
+    for (const status of statuses) {
+      await createIssue(request, project.id, `Status ${status}`, status)
+    }
+    await setToken(page)
+  })
+
+  test.afterEach(async ({ request }) => {
+    if (project) await deleteProject(request, project.id)
+  })
+
+  async function readBadges(page: Page) {
+    return page
+      .locator('table [data-status-cell], ul [data-status-cell]')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.getBoundingClientRect().width > 0)
+          .map((node) => {
+            const label = node.querySelector('span:last-child')
+            return {
+              label: node.textContent?.trim() ?? '',
+              width: node.getBoundingClientRect().width,
+              cell: node.closest('td')?.getBoundingClientRect().width ?? null,
+              clipped: label ? label.scrollWidth > label.clientWidth + 1 : false,
+            }
+          }),
+      )
+  }
+
+  function expectMatchingBadges(page: Page, context: string) {
+    // The project view re-renders on resize, so poll until the DOM settles.
+    return expect
+      .poll(
+        async () => {
+          const badges = await readBadges(page)
+          if (badges.length !== statuses.length) return `count ${badges.length}`
+          const [first] = badges
+          for (const badge of badges) {
+            if (Math.abs(badge.width - first.width) > 0.5) return `${badge.label} width ${badge.width}`
+            if (badge.clipped) return `${badge.label} clipped`
+            if (badge.cell !== null && badge.cell - badge.width < 24) {
+              return `${badge.label} fills its ${badge.cell}px cell`
+            }
+          }
+          if (!badges.some((badge) => badge.label === 'In Progress')) return 'missing In Progress'
+          return 'ok'
+        },
+        { message: context, timeout: 10_000 },
+      )
+      .toBe('ok')
+  }
+
+  test('renders every status at one fixed width without stretching or clipping', async ({ page }) => {
+    await page.goto(`/projects/${project.identifier}`)
+    await expect(page.getByRole('region', { name: 'Issues in this project' })).toBeVisible()
+
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expectMatchingBadges(page, `at ${width}px`)
+
+      const overflow = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }))
+      expect(overflow.scroll, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(overflow.client + 1)
+    }
+
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await page.getByLabel('Group by').selectOption('status')
+    await expect(page.getByRole('heading', { name: 'In Progress' })).toBeVisible()
+    await expectMatchingBadges(page, 'grouped by status')
   })
 })
 

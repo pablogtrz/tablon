@@ -13,12 +13,13 @@
 </script>
 
 <span
+  data-status-cell
   class={cn(
-    'inline-flex h-[26px] w-full items-center gap-2 rounded-[6px] px-2 text-[11px] font-medium text-foreground',
+    'inline-flex h-[26px] w-[var(--status-cell-w)] shrink-0 items-center gap-2 rounded-[6px] px-2 text-[11px] font-medium text-foreground pointer-coarse:h-10',
     className,
   )}
   style="background: {meta.soft}; --tone: {meta.tone}"
 >
   <Icon size={13} strokeWidth={1.6} class="shrink-0 text-[var(--tone)]" aria-hidden="true" />
-  <span class="truncate">{meta.label}</span>
+  <span class="min-w-0 truncate">{meta.label}</span>
 </span>
