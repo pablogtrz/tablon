@@ -24,6 +24,7 @@
   import type { HiddenBoardStatus } from '$lib/board'
   import { isAbortError, messageOf } from '$lib/errors'
   import { relativeTime } from '$lib/format'
+  import { patchIssueStatus } from '$lib/issue-status'
   import { setLiveState } from '$lib/live.svelte'
   import { patchProjectNav, removeProjectNav } from '$lib/project-nav.svelte'
   import { issuePath, epicPath, navigate } from '$lib/router.svelte'
@@ -61,6 +62,8 @@
   let statusFilter = $state('')
   let priorityFilter = $state('')
   let search = $state('')
+  let statusSavingIds = $state<string[]>([])
+  let statusError = $state('')
 
   let loadAllController: AbortController | null = null
   let loadAllRequest = 0
@@ -216,6 +219,44 @@
     } finally {
       movingIssueIds = movingIssueIds.filter((id) => id !== issue.id)
     }
+  }
+
+  async function changeIssueStatus(issue: Issue, next: IssueStatus) {
+    if (issue.status === next || statusSavingIds.includes(issue.id)) return
+    const previousStatus = issue.status
+    statusError = ''
+    statusSavingIds = [...statusSavingIds, issue.id]
+    issues = patchIssueStatus(issues, issue.id, next)
+    boardIssues = patchIssueStatus(boardIssues, issue.id, next)
+    epicIssues = patchIssueStatus(epicIssues, issue.id, next)
+
+    try {
+      const updated = await updateIssueStatus(issue.identifier, next)
+      issues = issues.map((item) => (item.id === updated.id ? updated : item))
+      boardIssues = boardIssues.map((item) => (item.id === updated.id ? updated : item))
+      epicIssues = epicIssues.map((item) => (item.id === updated.id ? updated : item))
+    } catch (err) {
+      issues = patchIssueStatus(issues, issue.id, previousStatus)
+      boardIssues = patchIssueStatus(boardIssues, issue.id, previousStatus)
+      epicIssues = patchIssueStatus(epicIssues, issue.id, previousStatus)
+      statusError = messageOf(err)
+    } finally {
+      statusSavingIds = statusSavingIds.filter((id) => id !== issue.id)
+    }
+
+    await tick()
+    restoreStatusFocus(issue)
+  }
+
+  function restoreStatusFocus(issue: Issue) {
+    const visible = (element: Element) => element.getClientRects().length > 0
+    const target =
+      [...document.querySelectorAll<HTMLSelectElement>(`[data-issue-id="${issue.id}"] select.status-select`)].find(
+        visible,
+      ) ??
+      [...document.querySelectorAll<HTMLSelectElement>('select.status-select')].find(visible) ??
+      document.getElementById('issue-list-group-by')
+    target?.focus({ preventScroll: true })
   }
 
   function selectTab(next: ProjectTab) {
@@ -566,11 +607,14 @@
             {epics}
             loading={issuesLoading}
             error={issuesError}
+            {statusError}
+            savingStatusIds={statusSavingIds}
             bind:status={statusFilter}
             bind:priority={priorityFilter}
             bind:search={search}
             onreload={() => void loadIssues()}
             onclear={clearFilters}
+            onstatuschange={(issue, status) => void changeIssueStatus(issue, status)}
           />
         {:else if tab === 'board'}
           {#if boardError}

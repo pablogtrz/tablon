@@ -566,6 +566,42 @@ select.rich-select .select-option-dot {
   }
 }
 
+/* Status pill — a rich select dressed as a StatusCell. Width and pointer heights
+   mirror the read-only badge; the picker chevron is omitted so the fixed
+   --status-cell-w never clips the label. The tone/soft pair is set by the
+   StatusCell wrapper. */
+select.rich-select.status-select {
+  width: var(--status-cell-w);
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background-color: var(--soft);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+select.rich-select.status-select:hover {
+  background-color: color-mix(in srgb, var(--tone) 12%, var(--soft));
+}
+
+select.rich-select.status-select::picker-icon {
+  display: none;
+}
+
+@supports (appearance: base-select) {
+  select.rich-select.status-select {
+    height: 26px;
+  }
+}
+
+@media (pointer: coarse) {
+  select.rich-select.status-select {
+    height: 40px;
+  }
+}
+
 /* Markdown prose */
 .markdown-body {
   color: var(--text);

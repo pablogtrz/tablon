@@ -12,7 +12,7 @@
   import { readPreference, writePreference } from '$lib/preferences'
   import { inputClass } from '$lib/ui'
   import { cn } from '$lib/utils'
-  import type { Epic, Issue } from '$lib/types'
+  import type { Epic, Issue, IssueStatus } from '$lib/types'
 
   let {
     projectRef,
@@ -20,22 +20,28 @@
     epics,
     loading,
     error,
+    statusError = '',
+    savingStatusIds = [],
     status = $bindable(''),
     priority = $bindable(''),
     search = $bindable(''),
     onreload,
     onclear,
+    onstatuschange,
   }: {
     projectRef: string
     issues: Issue[]
     epics: Epic[]
     loading: boolean
     error: string
+    statusError?: string
+    savingStatusIds?: string[]
     status?: string
     priority?: string
     search?: string
     onreload: () => void
     onclear: () => void
+    onstatuschange?: (issue: Issue, status: IssueStatus) => void
   } = $props()
 
   let groupBy = $state<ListGroupBy>('none')
@@ -93,6 +99,7 @@
     <label class="flex flex-col gap-1 text-[11px] text-[var(--text-3)]">
       Group by
       <Select
+        id="issue-list-group-by"
         value={groupBy}
         options={groupOptions}
         class="min-w-32"
@@ -136,7 +143,18 @@
   </div>
 {/if}
 
-{#if loading}
+{#if statusError}
+  <div
+    class="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+    role="status"
+    aria-live="polite"
+    data-status-error
+  >
+    {statusError}
+  </div>
+{/if}
+
+{#if loading && issues.length === 0}
   <div class="mt-4 space-y-2" aria-hidden="true">
     {#each Array(4) as _}
       <div class="h-11 animate-pulse rounded-lg bg-[var(--surface-1)] motion-reduce:animate-none"></div>
@@ -163,6 +181,8 @@
         showHeaders
         {showEpicColumn}
         {showAgentColumn}
+        {savingStatusIds}
+        {onstatuschange}
       />
     {:else}
       <div class="space-y-6">
@@ -197,6 +217,8 @@
               showHeaders={false}
               {showEpicColumn}
               {showAgentColumn}
+              {savingStatusIds}
+              {onstatuschange}
             />
           </section>
         {/each}

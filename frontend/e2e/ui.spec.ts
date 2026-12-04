@@ -107,12 +107,17 @@ test.describe('status cell sizing', () => {
         nodes
           .filter((node) => node.getBoundingClientRect().width > 0)
           .map((node) => {
-            const label = node.querySelector('span:last-child')
+            const select = node.querySelector('select')
+            const labelNode = select
+              ? node.querySelector('selectedcontent .select-option-label')
+              : node.querySelector('span:last-child')
             return {
-              label: node.textContent?.trim() ?? '',
+              label: select
+                ? (select.selectedOptions[0]?.textContent?.trim() ?? '')
+                : (node.textContent?.trim() ?? ''),
               width: node.getBoundingClientRect().width,
               cell: node.closest('td')?.getBoundingClientRect().width ?? null,
-              clipped: label ? label.scrollWidth > label.clientWidth + 1 : false,
+              clipped: labelNode ? labelNode.scrollWidth > labelNode.clientWidth + 1 : false,
             }
           }),
       )
