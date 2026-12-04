@@ -257,11 +257,18 @@ export const markdownEditorTheme = EditorView.theme({
   '.cm-line': {
     padding: '0',
   },
-  '.cm-selectionBackground, ::selection': {
-    backgroundColor: 'color-mix(in srgb, var(--brand) 22%, transparent)',
+  '.cm-content ::selection': {
+    backgroundColor: 'color-mix(in srgb, var(--brand) 32%, transparent)',
+    color: 'var(--text)',
   },
-  '&.cm-focused .cm-selectionBackground': {
-    backgroundColor: 'color-mix(in srgb, var(--brand) 30%, transparent)',
+  '.cm-cursor, .cm-dropCursor': {
+    borderLeftColor: 'var(--text)',
+  },
+  '.cm-selectionBackground': {
+    backgroundColor: 'color-mix(in srgb, var(--brand) 28%, transparent)',
+  },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    backgroundColor: 'color-mix(in srgb, var(--brand) 36%, transparent)',
   },
   '.cm-placeholder': {
     color: 'var(--text-3)',

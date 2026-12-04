@@ -51,6 +51,7 @@ Do not create a parallel style folder.
 - Semantic: `--status-*`, `--status-*-soft`, `--priority-*`, `--priority-*-soft`, `--epic-done-bg`, `--epic-done-border`, `--agent`, `--danger`. Values live in `app.css`.
 - `--accent` in shadcn is a hover surface, not the brand. Use `--brand` / `bg-primary`.
 - Body text ≥ 4.5:1 on its surface. Amber fills use dark ink.
+- Text selection uses the brand at 32% opacity and keeps `--text` (editor: brand mix with `--text`) so selected text stays readable. The CodeMirror caret uses `--text`; never a raw blue selection or black caret on the dark surface.
 
 ## Type
 
@@ -92,8 +93,8 @@ Do not create a parallel style folder.
 - Status counts: use `IssueStatusCounts` for epic cards and epic detail. It renders one label-above-number stack per present status with a tone dot; do not recreate a split status bar.
 - Project identity: use `LogoPicker` for the eight approved gradient pairs or a custom gradient, and `EmojiPicker` for the optional emoji. `LogoPicker` keeps the custom maker behind a ninth Custom option and uses native radios. `EmojiPicker` is a searchable, categorised grid with recents, a custom emoji input and `aria-pressed` selection; it opens as a bottom sheet below 640px. Selection is never conveyed by colour alone.
 - Issue detail: the main title/description column sits directly on the page canvas with no glass shell; only the properties and comment items use quiet surface panels.
-- Markdown: `MarkdownRenderer` for read mode and preview; `MarkdownEditor` for editing. Task checkboxes toggle the source; https images, tables and task lists are allowed; malformed HTML is sanitized.
-- Editor: CodeMirror 6 core with custom Markdown decorations. No textarea editing surface. Headings, emphasis, inline code, links, lists and fenced blocks are styled in source while the Markdown markers stay visible. Keep the editor in the lazy IssueView chunk.
+- Markdown: `MarkdownRenderer` for read mode and preview; `MarkdownEditor` for editing. Task checkboxes toggle the source; https images, tables and task lists are allowed; malformed HTML is sanitized. Unordered lists show `disc` / `circle` / `square` by depth and ordered lists `decimal` / `lower-alpha` / `lower-roman`; markers inherit body text color with no separate token, and task lists stay marker-less with checkboxes.
+- Editor: CodeMirror 6 core with custom Markdown decorations. No textarea editing surface. Headings, emphasis, inline code, links, lists and fenced blocks are styled in source while the Markdown markers stay visible. Keep the editor in the lazy IssueView chunk. The drawn caret and focused selection follow the Color rule above, including in comment editors.
 - Code blocks: insert through `CodeBlockDialog` with an optional language. Rendered blocks get a language header and Copy action. No language-specific syntax highlighting in v0.1.
 - Comments: full-width section on issue detail, chronological, agent chip or `Local`, edited marker, inline Markdown edit, confirm delete, compact composer.
 - Board interactions: native HTML5 drag on desktop; every card also has a 40px move menu with all six statuses; `Alt+ArrowLeft/Right` moves across visible columns and restores focus.
@@ -146,6 +147,7 @@ Do not create a parallel style folder.
 - [ ] The Projects disclosure is open on Projects routes, collapses on Settings, lists logo/emoji rows and marks the active project with `aria-current`.
 - [ ] Issue detail's main column has no glass shell; properties and comments keep their surface panels.
 - [ ] Markdown descriptions sanitize HTML, allow https images, and support tables and task lists.
+- [ ] Markdown list markers render by depth, task lists stay marker-less, and the editor caret and selection are readable on the dark surface.
 - [ ] Route entry/top-layer motion respects reduced motion and focus moves to the new heading.
 - [ ] One primary action per view; fewer elements than the last pass.
 - [ ] 360, 390 and 768px checked; no horizontal overflow.
