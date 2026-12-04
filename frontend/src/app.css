@@ -658,15 +658,17 @@ select.rich-select.status-select::picker-icon {
   padding-left: 1.35em;
 }
 
+/* Markers follow nesting depth, not the parent list type, so a numbered
+   sub-list inside a bullet list still uses the second-level ordered marker. */
 .markdown-body ul {
   list-style: disc;
 }
 
-.markdown-body ul ul {
+.markdown-body :is(ul, ol) ul {
   list-style: circle;
 }
 
-.markdown-body ul ul ul {
+.markdown-body :is(ul, ol) :is(ul, ol) ul {
   list-style: square;
 }
 
@@ -674,11 +676,11 @@ select.rich-select.status-select::picker-icon {
   list-style: decimal;
 }
 
-.markdown-body ol ol {
+.markdown-body :is(ul, ol) ol {
   list-style: lower-alpha;
 }
 
-.markdown-body ol ol ol {
+.markdown-body :is(ul, ol) :is(ul, ol) ol {
   list-style: lower-roman;
 }
 

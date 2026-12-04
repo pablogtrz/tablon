@@ -17,6 +17,13 @@ const DESCRIPTION = [
   '   1. alpha',
   '      1. roman',
   '',
+  '1. mixed number',
+  '   - bullet child',
+  '',
+  '- mixed bullet',
+  '  1. numbered child',
+  '     - bullet grandchild',
+  '',
   '- [ ] task',
   '- [x] done task',
   '',
@@ -66,6 +73,11 @@ test.describe('Markdown theme', () => {
     await expectListStyle(page, 'ol li ol', 'lower-alpha')
     await expectListStyle(page, 'ol li ol li ol', 'lower-roman')
     await expectListStyle(page, 'blockquote ul', 'disc')
+
+    // Depth wins over the parent list type: mixed nesting still cycles.
+    await expectListStyle(page, 'ul li ol', 'lower-alpha')
+    await expectListStyle(page, 'ul li ol li ul', 'square')
+    await expectListStyle(page, 'ol li ul', 'circle')
 
     // Task lists stay marker-less and keep their checkboxes.
     await expectListStyle(page, 'ul.contains-task-list', 'none')
