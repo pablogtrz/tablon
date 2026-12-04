@@ -1,5 +1,6 @@
 <script lang="ts">
   import AgentChip from './AgentChip.svelte'
+  import CopyIdButton from './CopyIdButton.svelte'
   import IssueId from './IssueId.svelte'
   import PriorityBadge from './PriorityBadge.svelte'
   import StatusCell from './StatusCell.svelte'
@@ -48,7 +49,7 @@
     {#if showHeaders}
       <thead class="border-b border-border text-[11px] font-medium text-[var(--text-3)]">
         <tr>
-          <th scope="col" class="w-28 px-3 py-2.5">ID</th>
+          <th scope="col" class="w-36 px-3 py-2.5">ID</th>
           <th scope="col" class="w-36 px-3 py-2.5">Status</th>
           <th scope="col" class="w-32 px-3 py-2.5">Priority</th>
           <th scope="col" class="px-3 py-2.5">Issue</th>
@@ -71,13 +72,16 @@
           data-saving={saving || undefined}
         >
           <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-normal">
-            <a
-              {href}
-              class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={(event) => open(event, href)}
-            >
-              <IssueId identifier={issue.identifier} />
-            </a>
+            <div class="flex items-center gap-2">
+              <a
+                {href}
+                class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onclick={(event) => open(event, href)}
+              >
+                <IssueId identifier={issue.identifier} />
+              </a>
+              <CopyIdButton value={issue.identifier} />
+            </div>
           </th>
           <td class="px-3 py-2.5">
             <StatusCell
@@ -126,13 +130,16 @@
       data-saving={saving || undefined}
     >
       <div class="flex flex-wrap items-center gap-1.5">
-        <a
-          {href}
-          class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onclick={(event) => open(event, href)}
-        >
-          <IssueId identifier={issue.identifier} />
-        </a>
+        <span class="flex items-center gap-2">
+          <a
+            {href}
+            class="cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onclick={(event) => open(event, href)}
+          >
+            <IssueId identifier={issue.identifier} />
+          </a>
+          <CopyIdButton value={issue.identifier} />
+        </span>
         <StatusCell
           status={issue.status}
           label={`Status for ${issue.identifier}`}

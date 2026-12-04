@@ -97,6 +97,7 @@ Do not create a parallel style folder.
 - Markdown: `MarkdownRenderer` for read mode and preview; `MarkdownEditor` for editing. Task checkboxes toggle the source; https images, tables and task lists are allowed; malformed HTML is sanitized. Unordered lists show `disc` / `circle` / `square` by depth and ordered lists `decimal` / `lower-alpha` / `lower-roman`; markers inherit body text color with no separate token, and task lists stay marker-less with checkboxes.
 - Editor: CodeMirror 6 core with custom Markdown decorations. No textarea editing surface. Headings, emphasis, inline code, links, lists and fenced blocks are styled in source while the Markdown markers stay visible. Keep the editor in the lazy IssueView chunk. The drawn caret and focused selection follow the Color rule above, including in comment editors.
 - Code blocks: insert through `CodeBlockDialog` with an optional language. Rendered blocks get a language header and Copy action. No language-specific syntax highlighting in v0.1.
+- Issue identity copy: `CopyIdButton` sits 8px beside the ID in list tables, stacked mobile rows and the issue detail header. It is an icon-only 24px target (40px on coarse pointers) that copies only the identifier, swaps Copy→Check for about 1.6s, announces politely and never navigates the row. The ID text stays plain and selectable.
 - Comments: full-width section on issue detail, chronological, agent chip or `Local`, edited marker, inline Markdown edit, confirm delete, compact composer.
 - Board interactions: native HTML5 drag on desktop; every card also has a 40px move menu with all six statuses; `Alt+ArrowLeft/Right` moves across visible columns and restores focus.
 - Native dialog: `<dialog>` with `showModal()`, accessible name, `closedby="any"`, `<form method="dialog">`. No manual focus trap or Esc handler. Visible close button. Entry motion uses `@starting-style`, `transition-behavior: allow-discrete` and `overlay`.
@@ -123,6 +124,7 @@ Do not create a parallel style folder.
 - Custom selects use the native select keyboard contract; unsupported browsers get the native picker.
 - SSE updates use a polite live region; do not block the UI when the stream is unavailable. Announce issue/comment changes only while the document is visible.
 - CodeMirror content is labelled (`aria-label`) and keyboard operable. Copy feedback uses a polite status, not a toast.
+- Copy actions keep a stable accessible name (`Copy issue id <ID>`), keep focus on the control, and announce success or failure through a polite status. The button is never nested in a link.
 
 ## Svelte 5
 
@@ -142,6 +144,7 @@ Do not create a parallel style folder.
 - [ ] Status/priority selects use `Select` and keep visible labels. Inline list status pills are keyboard operable, labelled `Status for <ID>`, keep focus after a change, and announce failures politely.
 - [ ] The inline status pill matches the badge width and pointer heights; a failed save reverts the cell without moving the layout.
 - [ ] Issue IDs render as plain split text: muted project prefix, highlighted number.
+- [ ] Issue IDs in list tables, stacked rows and issue detail have an adjacent copy button that copies only the identifier, swaps to Check and does not navigate.
 - [ ] List grouping, the optional Backlog column and the Done preview keep localStorage preferences and remain keyboard accessible.
 - [ ] Epic cards and epic detail show a prominent done/total, a `tablon-progress` rail and `IssueStatusCounts`; no split status bar remains.
 - [ ] Done epic cards are visibly muted; epic cards have no actions, while the detail view owns Edit/Delete.
