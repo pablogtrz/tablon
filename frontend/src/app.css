@@ -287,7 +287,7 @@
 
   ::selection {
     background: rgba(255, 164, 67, 0.32);
-    color: #fff;
+    color: var(--text);
   }
 
   :focus-visible {
