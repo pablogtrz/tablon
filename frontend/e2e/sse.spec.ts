@@ -10,6 +10,25 @@ import {
   type TestProject,
 } from './helpers'
 
+test('announces project list updates through a polite live region', async ({ page, request }) => {
+  let project: TestProject | null = null
+  try {
+    project = await createProject(request, 'SSE announce project')
+    await createIssue(request, project.id, 'Seed issue', 'todo')
+    await setToken(page)
+    await page.goto(`/projects/${project.identifier}`)
+    await expect(page.getByRole('region', { name: 'Issues in this project' })).toBeVisible()
+
+    const created = await createIssue(request, project.id, 'Announced issue', 'todo')
+    await expect(page.locator('[data-project-live]')).toHaveText(
+      `Issue ${created.identifier} created`,
+      { timeout: 8_000 },
+    )
+  } finally {
+    if (project) await deleteProject(request, project.id)
+  }
+})
+
 test('receives issue and comment updates over SSE', async ({ page, request }) => {
   let project: TestProject | null = null
   let issue: TestIssue | null = null

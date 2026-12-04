@@ -785,6 +785,8 @@
         />
       {/if}
     </div>
+
+    <p class="sr-only" role="status" aria-live="polite" data-project-live>{liveMessage}</p>
   </div>
 
   {#if project}
