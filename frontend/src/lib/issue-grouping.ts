@@ -25,6 +25,14 @@ export function isListGroupBy(value: string | null): value is ListGroupBy {
   return value !== null && (LIST_GROUP_BY_OPTIONS as readonly string[]).includes(value)
 }
 
+export function collapsedGroupsKey(projectRef: string, groupBy: ListGroupBy): string {
+  return `list.collapsedGroups.${projectRef}.${groupBy}`
+}
+
+export function toggleCollapsedGroup(keys: readonly string[], key: string): string[] {
+  return keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key]
+}
+
 export function groupIssues(
   issues: Issue[],
   groupBy: ListGroupBy,

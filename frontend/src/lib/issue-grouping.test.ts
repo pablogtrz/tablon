@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupIssues } from './issue-grouping'
+import { collapsedGroupsKey, groupIssues, toggleCollapsedGroup } from './issue-grouping'
 import type { Epic, Issue, IssueStatus } from './types'
 
 function issue(id: string, status: IssueStatus, epicID: string | null = null, agentID: string | null = null): Issue {
@@ -122,5 +122,34 @@ describe('issue grouping', () => {
     const groups = groupIssues(issues, 'agent', epics)
     expect(groups.map((group) => group.key)).toEqual(['alpha', 'zeta', 'unassigned'])
     expect(groups[1].issues.map((item) => item.id)).toEqual(['1', '4'])
+  })
+})
+
+describe('collapsed group preferences', () => {
+  it('scopes the storage key by project and grouping mode', () => {
+    expect(collapsedGroupsKey('TAB-1', 'status')).toBe('list.collapsedGroups.TAB-1.status')
+    expect(collapsedGroupsKey('TAB-2', 'status')).toBe('list.collapsedGroups.TAB-2.status')
+    expect(collapsedGroupsKey('TAB-1', 'epic')).toBe('list.collapsedGroups.TAB-1.epic')
+    expect(collapsedGroupsKey('TAB-1', 'agent')).toBe('list.collapsedGroups.TAB-1.agent')
+    expect(collapsedGroupsKey('TAB-1', 'status')).not.toBe(collapsedGroupsKey('TAB-1', 'epic'))
+    expect(collapsedGroupsKey('TAB-1', 'agent')).not.toBe(collapsedGroupsKey('TAB-2', 'agent'))
+  })
+
+  it('adds and removes a key without mutating the input', () => {
+    const original = ['todo'] as const
+    const added = toggleCollapsedGroup(original, 'done')
+    expect(added).toEqual(['todo', 'done'])
+    expect(original).toEqual(['todo'])
+
+    const removed = toggleCollapsedGroup(added, 'todo')
+    expect(removed).toEqual(['done'])
+    expect(added).toEqual(['todo', 'done'])
+  })
+
+  it('does not introduce duplicate keys', () => {
+    expect(toggleCollapsedGroup([], 'todo')).toEqual(['todo'])
+    expect(toggleCollapsedGroup(['todo'], 'todo')).toEqual([])
+    expect(toggleCollapsedGroup(['todo', 'done'], 'todo')).toEqual(['done'])
+    expect(toggleCollapsedGroup(['todo', 'done'], 'done')).toEqual(['todo'])
   })
 })

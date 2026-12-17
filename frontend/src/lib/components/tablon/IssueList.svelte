@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Layers from '@lucide/svelte/icons/layers'
   import Pin from '@lucide/svelte/icons/pin'
   import Search from '@lucide/svelte/icons/search'
@@ -8,8 +9,15 @@
   import IssueTable from './IssueTable.svelte'
   import Select from './Select.svelte'
   import { ANY_PRIORITY_OPTION, ANY_STATUS_OPTION, ISSUE_STATUS_META, ISSUE_STATUS_OPTIONS, PRIORITY_OPTIONS } from '$lib/meta'
-  import { groupIssues, isListGroupBy, LIST_GROUP_BY_LABELS, LIST_GROUP_BY_OPTIONS } from '$lib/issue-grouping'
-  import type { ListGroupBy } from '$lib/issue-grouping'
+  import {
+    collapsedGroupsKey,
+    groupIssues,
+    isListGroupBy,
+    LIST_GROUP_BY_LABELS,
+    LIST_GROUP_BY_OPTIONS,
+    toggleCollapsedGroup,
+  } from '$lib/issue-grouping'
+  import type { IssueGroup, ListGroupBy } from '$lib/issue-grouping'
   import { readPreference, readStringArrayPreference, writePreference, writeStringArrayPreference } from '$lib/preferences'
   import { inputClass } from '$lib/ui'
   import { cn } from '$lib/utils'
@@ -47,12 +55,14 @@
 
   let groupBy = $state<ListGroupBy>('none')
   let pinnedEpicIds = $state<string[]>([])
+  let collapsedGroupKeys = $state<string[]>([])
 
   function pinKey(ref: string) {
     return `list.pinnedEpics.${ref}`
   }
 
   const pinnedSet = $derived(new Set(pinnedEpicIds))
+  const collapsedSet = $derived(new Set(collapsedGroupKeys))
   const hasFilters = $derived(Boolean(status || priority || search.trim()))
   const groups = $derived(groupIssues(issues, groupBy, epics, pinnedSet))
   const grouped = $derived(groupBy !== 'none')
@@ -89,9 +99,21 @@
     }
   }
 
+  function toggleGroup(group: IssueGroup) {
+    const next = toggleCollapsedGroup(collapsedGroupKeys, group.key)
+    collapsedGroupKeys = next
+    writeStringArrayPreference(collapsedGroupsKey(projectRef, groupBy), next)
+  }
+
   // Load pins on mount and re-read when the route swaps projects without remounting this list.
   $effect(() => {
     pinnedEpicIds = readStringArrayPreference(pinKey(projectRef))
+  })
+
+  // Re-read collapsed groups when the project or grouping mode changes. This effect
+  // must not read collapsedGroupKeys, or toggling would re-run and overwrite it.
+  $effect(() => {
+    collapsedGroupKeys = readStringArrayPreference(collapsedGroupsKey(projectRef, groupBy))
   })
 
   onMount(() => {
@@ -221,22 +243,46 @@
         {#each groups as group, index (group.key)}
           {@const statusMeta = group.kind === 'status' ? ISSUE_STATUS_META[group.key as keyof typeof ISSUE_STATUS_META] : null}
           {@const pinned = group.kind === 'epic' && pinnedSet.has(group.key)}
-          <section aria-labelledby={`issue-group-${index}`}>
+          {@const collapsed = collapsedSet.has(group.key)}
+          <section
+            aria-labelledby={`issue-group-${index}`}
+            data-group={group.key}
+            data-collapsed={collapsed || undefined}
+          >
             <div class="flex items-center gap-2 border-b border-border py-2">
-              {#if statusMeta}
-                {@const Icon = statusMeta.icon}
-                <Icon size={15} strokeWidth={1.7} style="color: {statusMeta.tone}" aria-hidden="true" />
-              {:else if group.kind === 'epic'}
-                <Layers size={15} strokeWidth={1.7} class="text-[var(--text-3)]" aria-hidden="true" />
-              {:else if group.kind === 'agent'}
-                <span class="size-1.5 rounded-full bg-agent" aria-hidden="true"></span>
-              {/if}
-              <h3 id={`issue-group-${index}`} class="text-xs font-semibold text-foreground">
-                {#if group.kind === 'agent'}
-                  <AgentChip agentId={group.key} class="h-6 text-[11px]" />
-                {:else}
-                  {group.label}
-                {/if}
+              <h3 id={`issue-group-${index}`} class="min-w-0 text-xs font-semibold text-foreground">
+                <button
+                  type="button"
+                  class="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-[6px] py-1 text-left transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-10"
+                  aria-expanded={!collapsed}
+                  aria-controls={`issue-group-body-${index}`}
+                  data-group-toggle={group.key}
+                  data-collapsed={collapsed || undefined}
+                  onclick={() => toggleGroup(group)}
+                >
+                  <ChevronRight
+                    size={14}
+                    strokeWidth={1.7}
+                    class={cn(
+                      'shrink-0 text-[var(--text-3)] transition-transform duration-120 motion-reduce:transition-none',
+                      !collapsed && 'rotate-90',
+                    )}
+                    aria-hidden="true"
+                  />
+                  {#if statusMeta}
+                    {@const Icon = statusMeta.icon}
+                    <Icon size={15} strokeWidth={1.7} style="color: {statusMeta.tone}" aria-hidden="true" />
+                  {:else if group.kind === 'epic'}
+                    <Layers size={15} strokeWidth={1.7} class="text-[var(--text-3)]" aria-hidden="true" />
+                  {:else if group.kind === 'agent'}
+                    <span class="size-1.5 rounded-full bg-agent" aria-hidden="true"></span>
+                  {/if}
+                  {#if group.kind === 'agent'}
+                    <AgentChip agentId={group.key} class="h-6 text-[11px]" />
+                  {:else}
+                    {group.label}
+                  {/if}
+                </button>
               </h3>
               <span class="tnum rounded-full bg-white/[.06] px-1.5 py-0.5 text-[10px] text-[var(--text-3)]">
                 {group.issues.length}
@@ -263,17 +309,19 @@
                 </button>
               {/if}
             </div>
-            <IssueTable
-              {projectRef}
-              issues={group.issues}
-              {epics}
-              caption={`${group.label} issues`}
-              showHeaders={false}
-              {showEpicColumn}
-              {showAgentColumn}
-              {savingStatusIds}
-              {onstatuschange}
-            />
+            <div id={`issue-group-body-${index}`} hidden={collapsed}>
+              <IssueTable
+                {projectRef}
+                issues={group.issues}
+                {epics}
+                caption={`${group.label} issues`}
+                showHeaders={false}
+                {showEpicColumn}
+                {showAgentColumn}
+                {savingStatusIds}
+                {onstatuschange}
+              />
+            </div>
           </section>
         {/each}
       </div>

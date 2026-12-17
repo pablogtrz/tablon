@@ -57,6 +57,7 @@ export async function createIssue(
   status = 'todo',
   epicId?: string,
   description?: string,
+  agentId?: string,
 ): Promise<TestIssue> {
   const response = await request.post(`${API_URL}/api/v1/projects/${projectId}/issues`, {
     headers: authHeaders(),
@@ -65,6 +66,7 @@ export async function createIssue(
       status,
       ...(epicId ? { epic_id: epicId } : {}),
       ...(description ? { description } : {}),
+      ...(agentId ? { agent_id: agentId } : {}),
     },
   })
   if (!response.ok()) {
