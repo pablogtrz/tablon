@@ -18,6 +18,10 @@ describe('blocking helpers', () => {
     expect(blockedBySummary([])).toBe('')
   })
 
+  it('treats a missing blocked_by field as not blocked', () => {
+    expect(isBlocked({})).toBe(false)
+  })
+
   it('formats a single blocker', () => {
     const blockers = [ref('TABLON-12')]
     expect(isBlocked({ blocked_by: blockers })).toBe(true)

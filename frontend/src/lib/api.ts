@@ -104,6 +104,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
+// Older backends predate the blocking field. Normalize at the API boundary so
+// every consumer can rely on `blocked_by` being an array.
+function normalizeIssue(issue: Issue): Issue {
+  return {
+    ...issue,
+    blocked_by: Array.isArray(issue.blocked_by) ? issue.blocked_by : [],
+  }
+}
+
 function json(body: unknown): RequestInit {
   return {
     method: 'POST',
@@ -245,7 +254,7 @@ export function deleteEpic(ref: string): Promise<void> {
   return request<void>(`/api/v1/epics/${encodeURIComponent(ref)}`, { method: 'DELETE' })
 }
 
-export function listIssues(projectRef: string, params: IssueListParams = {}): Promise<Page<Issue>> {
+export async function listIssues(projectRef: string, params: IssueListParams = {}): Promise<Page<Issue>> {
   const query = new URLSearchParams()
   if (params.status) query.set('status', params.status)
   if (params.priority) query.set('priority', params.priority)
@@ -256,10 +265,11 @@ export function listIssues(projectRef: string, params: IssueListParams = {}): Pr
   if (params.limit) query.set('limit', String(params.limit))
   if (params.cursor) query.set('cursor', params.cursor)
   const suffix = query.toString() ? `?${query.toString()}` : ''
-  return request<Page<Issue>>(
+  const page = await request<Page<Issue>>(
     `/api/v1/projects/${encodeURIComponent(projectRef)}/issues${suffix}`,
     { signal: params.signal },
   )
+  return { ...page, items: page.items.map(normalizeIssue) }
 }
 
 export interface AllIssues {
@@ -291,23 +301,29 @@ export async function listAllIssues(
   }
 }
 
-export function getIssue(ref: string, signal?: AbortSignal): Promise<Issue> {
-  return request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}`, { signal })
+export async function getIssue(ref: string, signal?: AbortSignal): Promise<Issue> {
+  return normalizeIssue(
+    await request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}`, { signal }),
+  )
 }
 
-export function createIssue(
+export async function createIssue(
   projectRef: string,
   input: CreateIssueInput,
   idempotencyKey?: string,
 ): Promise<Issue> {
-  return request<Issue>(
-    `/api/v1/projects/${encodeURIComponent(projectRef)}/issues`,
-    withIdempotency(json(input), idempotencyKey),
+  return normalizeIssue(
+    await request<Issue>(
+      `/api/v1/projects/${encodeURIComponent(projectRef)}/issues`,
+      withIdempotency(json(input), idempotencyKey),
+    ),
   )
 }
 
-export function updateIssue(ref: string, input: UpdateIssueInput): Promise<Issue> {
-  return request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}`, patch(input))
+export async function updateIssue(ref: string, input: UpdateIssueInput): Promise<Issue> {
+  return normalizeIssue(
+    await request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}`, patch(input)),
+  )
 }
 
 export function setIssueBlockedBy(ref: string, blockedBy: string[]): Promise<Issue> {
@@ -318,10 +334,12 @@ export function deleteIssue(ref: string): Promise<void> {
   return request<void>(`/api/v1/issues/${encodeURIComponent(ref)}`, { method: 'DELETE' })
 }
 
-export function updateIssueStatus(ref: string, status: IssueStatus): Promise<Issue> {
-  return request<Issue>(
-    `/api/v1/issues/${encodeURIComponent(ref)}/status`,
-    patch({ status }),
+export async function updateIssueStatus(ref: string, status: IssueStatus): Promise<Issue> {
+  return normalizeIssue(
+    await request<Issue>(
+      `/api/v1/issues/${encodeURIComponent(ref)}/status`,
+      patch({ status }),
+    ),
   )
 }
 
@@ -388,12 +406,16 @@ export function deleteComment(ref: string): Promise<void> {
   return request<void>(`/api/v1/comments/${encodeURIComponent(ref)}`, { method: 'DELETE' })
 }
 
-export function claimIssue(ref: string, agentId: string): Promise<Issue> {
-  return request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}/claim`, json({ agent_id: agentId }))
+export async function claimIssue(ref: string, agentId: string): Promise<Issue> {
+  return normalizeIssue(
+    await request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}/claim`, json({ agent_id: agentId })),
+  )
 }
 
-export function releaseIssue(ref: string, agentId: string): Promise<Issue> {
-  return request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}/release`, json({ agent_id: agentId }))
+export async function releaseIssue(ref: string, agentId: string): Promise<Issue> {
+  return normalizeIssue(
+    await request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}/release`, json({ agent_id: agentId })),
+  )
 }
 
 export function getSystemStatus(): Promise<SystemStatus> {

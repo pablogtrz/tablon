@@ -1,7 +1,7 @@
 import type { IssueRef } from './types'
 
-export function isBlocked(issue: { blocked_by: IssueRef[] }): boolean {
-  return issue.blocked_by.length > 0
+export function isBlocked(issue: { blocked_by?: IssueRef[] }): boolean {
+  return (issue.blocked_by?.length ?? 0) > 0
 }
 
 export function blockedByFullLabel(blockers: IssueRef[]): string {
