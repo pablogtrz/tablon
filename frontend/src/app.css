@@ -611,6 +611,16 @@ select.rich-select.status-select::picker-icon {
   }
 }
 
+/* The status pill stays --status-cell-w, but its picker sizes to its option
+   labels so labels are never truncated and the menu can extend beyond the
+   status column; cap it to the viewport on narrow screens. */
+select.rich-select.status-select::picker(select) {
+  width: max-content;
+  min-width: 11rem;
+  min-width: max(anchor-size(width), 11rem);
+  max-width: min(20rem, calc(100vw - 16px));
+}
+
 /* Markdown prose */
 .markdown-body {
   color: var(--text);

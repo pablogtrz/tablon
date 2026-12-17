@@ -199,4 +199,106 @@ test.describe('status update from the list', () => {
     await expect(page).toHaveURL(url)
     await expectNoOverflow(page, 360)
   })
+
+  const STATUS_LABELS = ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done', 'Canceled']
+
+  async function readOptionLabels(page: Page) {
+    return pill(page).evaluate((el: HTMLSelectElement) =>
+      [...el.options].map((option) => option.textContent?.trim() ?? ''),
+    )
+  }
+
+  async function openStatusPicker(page: Page) {
+    const control = pill(page)
+    await control.click()
+    await expect
+      .poll(() => control.evaluate((el: HTMLSelectElement) => el.matches(':open')))
+      .toBe(true)
+  }
+
+  async function expectPickerClosed(page: Page) {
+    await expect
+      .poll(() => pill(page).evaluate((el: HTMLSelectElement) => el.matches(':open')))
+      .toBe(false)
+  }
+
+  async function readPickerMetrics(page: Page) {
+    return pill(page).evaluate((el: HTMLSelectElement) => ({
+      open: el.matches(':open'),
+      pillWidth: el.getBoundingClientRect().width,
+      options: [...el.options].map((option) => {
+        const label = option.querySelector<HTMLElement>('.select-option-label')
+        return {
+          label: option.textContent?.trim() ?? '',
+          width: option.getBoundingClientRect().width,
+          labelClientWidth: label?.clientWidth ?? 0,
+          labelScrollWidth: label?.scrollWidth ?? 0,
+        }
+      }),
+    }))
+  }
+
+  function expectPickerUnclipped(
+    metrics: Awaited<ReturnType<typeof readPickerMetrics>>,
+    context: string,
+  ) {
+    expect(metrics.open, `${context}: picker open`).toBe(true)
+    expect(metrics.pillWidth, `${context}: pill width`).toBeCloseTo(104, 0)
+    expect(metrics.options.map((option) => option.label), `${context}: labels`).toEqual(
+      STATUS_LABELS,
+    )
+    for (const option of metrics.options) {
+      expect(option.width, `${context}: ${option.label} option width`).toBeGreaterThan(104)
+      expect(
+        option.labelScrollWidth,
+        `${context}: ${option.label} label clipped`,
+      ).toBeLessThanOrEqual(option.labelClientWidth + 1)
+    }
+  }
+
+  test('sizes the status picker to full labels and lets it overflow the column', async ({
+    page,
+  }) => {
+    await page.goto(`/projects/${project.identifier}`)
+    await page.setViewportSize({ width: 1024, height: 900 })
+
+    const control = pill(page)
+    expect(await readOptionLabels(page)).toEqual(STATUS_LABELS)
+
+    const baseSelect = await page.evaluate(() => CSS.supports('appearance', 'base-select'))
+    if (!baseSelect) {
+      // Native fallback keeps the full option list and selection contract.
+      await control.selectOption('done')
+      await expect(control).toHaveValue('done')
+      return
+    }
+
+    // Ungrouped list at 1024: the open picker can exceed the 104px pill/column.
+    await openStatusPicker(page)
+    expectPickerUnclipped(await readPickerMetrics(page), 'ungrouped 1024')
+    await page.keyboard.press('Escape')
+    await expectPickerClosed(page)
+    await expect(control).toHaveValue('todo')
+
+    // Grouped-by-status list keeps the same picker sizing.
+    await page.getByLabel('Group by').selectOption('status')
+    const grouped = pill(page)
+    await expect(grouped).toBeVisible()
+    await openStatusPicker(page)
+    expectPickerUnclipped(await readPickerMetrics(page), 'grouped 1024')
+    await page.keyboard.press('Escape')
+    await expectPickerClosed(page)
+
+    // 360px mobile viewport: open picker stays unclipped and overflow-free.
+    await page.setViewportSize({ width: 360, height: 900 })
+    const mobile = pill(page)
+    await expect(mobile).toBeVisible()
+    await openStatusPicker(page)
+    expectPickerUnclipped(await readPickerMetrics(page), 'grouped 360')
+    await expectNoOverflow(page, 360)
+    await page.keyboard.press('Escape')
+    await expectPickerClosed(page)
+    await expect(mobile).toHaveValue('todo')
+    await expect(mobile).toBeFocused()
+  })
 })
