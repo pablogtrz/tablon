@@ -175,6 +175,7 @@ export interface UpdateIssueInput {
   status?: IssueStatus
   priority?: IssuePriority
   epic_id?: string | null
+  blocked_by?: string[]
 }
 
 export interface CreateCommentInput {
@@ -307,6 +308,10 @@ export function createIssue(
 
 export function updateIssue(ref: string, input: UpdateIssueInput): Promise<Issue> {
   return request<Issue>(`/api/v1/issues/${encodeURIComponent(ref)}`, patch(input))
+}
+
+export function setIssueBlockedBy(ref: string, blockedBy: string[]): Promise<Issue> {
+  return updateIssue(ref, { blocked_by: blockedBy })
 }
 
 export function deleteIssue(ref: string): Promise<void> {

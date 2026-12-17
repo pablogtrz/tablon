@@ -89,6 +89,24 @@ export async function createEpic(
   return response.json()
 }
 
+export async function setIssueBlockedBy(
+  request: APIRequestContext,
+  ref: string,
+  blockedBy: string[],
+): Promise<TestIssue> {
+  const response = await request.patch(
+    `${API_URL}/api/v1/issues/${encodeURIComponent(ref)}`,
+    {
+      headers: authHeaders(),
+      data: { blocked_by: blockedBy },
+    },
+  )
+  if (!response.ok()) {
+    throw new Error(`set blocked_by failed: ${response.status()} ${await response.text()}`)
+  }
+  return response.json()
+}
+
 export async function deleteProject(request: APIRequestContext, projectId: string) {
   await request.delete(`${API_URL}/api/v1/projects/${projectId}`, {
     headers: authHeaders(),

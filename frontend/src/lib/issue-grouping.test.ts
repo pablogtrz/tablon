@@ -13,6 +13,7 @@ function issue(id: string, status: IssueStatus, epicID: string | null = null, ag
     status,
     priority: 'none',
     agent_id: agentID,
+    blocked_by: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   }

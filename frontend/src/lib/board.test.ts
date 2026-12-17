@@ -21,6 +21,7 @@ function issue(id: string, status: IssueStatus, createdAt: string): Issue {
     status,
     priority: 'none',
     agent_id: null,
+    blocked_by: [],
     created_at: createdAt,
     updated_at: createdAt,
   }

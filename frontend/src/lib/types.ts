@@ -105,6 +105,13 @@ export interface Epic {
   updated_at: string
 }
 
+export interface IssueRef {
+  id: string
+  identifier: string
+  title: string
+  status: IssueStatus
+}
+
 export interface Issue {
   id: string
   identifier: string
@@ -115,6 +122,7 @@ export interface Issue {
   status: IssueStatus
   priority: IssuePriority
   agent_id: string | null
+  blocked_by: IssueRef[]
   created_at: string
   updated_at: string
 }

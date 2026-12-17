@@ -3,8 +3,10 @@
   import GripVertical from '@lucide/svelte/icons/grip-vertical'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import AgentChip from './AgentChip.svelte'
+  import BlockedHint from './BlockedHint.svelte'
   import IssueId from './IssueId.svelte'
   import PriorityBadge from './PriorityBadge.svelte'
+  import { isBlocked } from '$lib/blocking'
   import { ISSUE_STATUS_OPTIONS } from '$lib/meta'
   import { cn } from '$lib/utils'
   import type { Issue, IssueStatus } from '$lib/types'
@@ -35,6 +37,7 @@
 
   let menuOpen = $state(false)
   let summary = $state<HTMLElement>()
+  const blocked = $derived(isBlocked(issue))
 
   function choose(status: IssueStatus) {
     menuOpen = false
@@ -72,13 +75,16 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <li
   data-issue-id={issue.id}
+  data-blocked={blocked || undefined}
   tabindex="0"
   draggable={!saving}
   aria-busy={saving}
   aria-describedby={`${menuId}-instructions`}
   class={cn(
-    'group/card relative list-none rounded-xl border border-border bg-[var(--surface-1)] p-3 outline-none transition-colors',
-    'hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-ring',
+    'group/card relative list-none rounded-xl border border-border p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+    blocked
+      ? 'border-[var(--border)] bg-[var(--blocked-bg)] hover:bg-[var(--blocked-bg-hover)]'
+      : 'bg-[var(--surface-1)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]',
     saving ? 'cursor-wait opacity-70' : 'cursor-grab active:cursor-grabbing',
   )}
   ondragstart={(event) => ondragstart(issue, event)}
@@ -149,6 +155,10 @@
       <span class="truncate text-[11px] text-[var(--text-3)]">{epicTitle}</span>
     {/if}
   </div>
+
+  {#if blocked}
+    <BlockedHint blockedBy={issue.blocked_by} class="mt-2" />
+  {/if}
 
   <p id={`${menuId}-instructions`} class="sr-only">
     Press Alt plus left or right arrow to move across board columns. Use the move menu for

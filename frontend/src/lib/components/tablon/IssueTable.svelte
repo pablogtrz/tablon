@@ -1,10 +1,13 @@
 <script lang="ts">
   import AgentChip from './AgentChip.svelte'
+  import BlockedHint from './BlockedHint.svelte'
   import CopyIdButton from './CopyIdButton.svelte'
   import IssueId from './IssueId.svelte'
   import PriorityBadge from './PriorityBadge.svelte'
   import StatusCell from './StatusCell.svelte'
+  import { isBlocked } from '$lib/blocking'
   import { issuePath, navigate } from '$lib/router.svelte'
+  import { cn } from '$lib/utils'
   import type { Epic, Issue, IssueStatus } from '$lib/types'
 
   let {
@@ -66,9 +69,16 @@
       {#each issues as issue (issue.id)}
         {@const href = issuePath(projectRef, issue.identifier)}
         {@const saving = savingStatusIds.includes(issue.id)}
+        {@const blocked = isBlocked(issue)}
         <tr
-          class="border-t border-white/[.045] transition-colors hover:bg-white/[.035]"
+          class={cn(
+            'border-t border-white/[.045] transition-colors',
+            blocked
+              ? 'bg-[var(--blocked-bg)] hover:bg-[var(--blocked-bg-hover)]'
+              : 'hover:bg-white/[.035]',
+          )}
           data-issue-id={issue.id}
+          data-blocked={blocked || undefined}
           data-saving={saving || undefined}
         >
           <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-normal">
@@ -93,13 +103,18 @@
           </td>
           <td class="whitespace-nowrap px-3 py-2.5"><PriorityBadge priority={issue.priority} /></td>
           <td class="max-w-[34rem] px-3 py-2.5">
-            <a
-              {href}
-              class="block cursor-pointer truncate rounded text-sm font-medium text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={(event) => open(event, href)}
-            >
-              {issue.title}
-            </a>
+            <div class="min-w-0">
+              <a
+                {href}
+                class="block cursor-pointer truncate rounded text-sm font-medium text-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                onclick={(event) => open(event, href)}
+              >
+                {issue.title}
+              </a>
+              {#if blocked}
+                <BlockedHint blockedBy={issue.blocked_by} class="mt-1" />
+              {/if}
+            </div>
           </td>
           {#if showEpicColumn}
             <td class="hidden max-w-48 truncate px-3 py-2.5 text-xs text-[var(--text-2)] lg:table-cell">
@@ -125,9 +140,16 @@
   {#each issues as issue (issue.id)}
     {@const href = issuePath(projectRef, issue.identifier)}
     {@const saving = savingStatusIds.includes(issue.id)}
+    {@const blocked = isBlocked(issue)}
     <li
-      class="px-1 py-3 transition-colors hover:bg-white/[.03]"
+      class={cn(
+        'px-1 py-3 transition-colors',
+        blocked
+          ? 'bg-[var(--blocked-bg)] hover:bg-[var(--blocked-bg-hover)]'
+          : 'hover:bg-white/[.03]',
+      )}
       data-issue-id={issue.id}
+      data-blocked={blocked || undefined}
       data-saving={saving || undefined}
     >
       <div class="flex flex-wrap items-center gap-1.5">
@@ -156,6 +178,9 @@
       >
         <h3 class="text-sm font-medium leading-snug">{issue.title}</h3>
       </a>
+      {#if blocked}
+        <BlockedHint blockedBy={issue.blocked_by} class="mt-2" />
+      {/if}
       {#if (showEpicColumn && issue.epic_id) || (showAgentColumn && issue.agent_id)}
         <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
           {#if showEpicColumn && issue.epic_id}

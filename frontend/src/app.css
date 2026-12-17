@@ -50,6 +50,11 @@
   --danger-contrast: #1a0f02;
   --danger-soft: rgba(255, 107, 107, 0.12);
 
+  /* Blocked issues: muted red surface; hint icon + text carries meaning */
+  --blocked-bg: rgba(255, 107, 107, 0.09);
+  --blocked-bg-hover: rgba(255, 107, 107, 0.14);
+  --blocked-text: #ffb3b3;
+
   /* Workflow status */
   --status-backlog: #9aa3a0;
   --status-todo: #8ab4ff;

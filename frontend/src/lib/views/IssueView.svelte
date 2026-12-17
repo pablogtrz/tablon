@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte'
+  import Ban from '@lucide/svelte/icons/ban'
   import Layers from '@lucide/svelte/icons/layers'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import UserMinus from '@lucide/svelte/icons/user-minus'
+  import X from '@lucide/svelte/icons/x'
   import AgentChip from '$lib/components/tablon/AgentChip.svelte'
   import Button from '$lib/components/tablon/Button.svelte'
   import CommentsSection from '$lib/components/tablon/CommentsSection.svelte'
@@ -14,7 +16,16 @@
   import MarkdownRenderer from '$lib/components/tablon/MarkdownRenderer.svelte'
   import Select from '$lib/components/tablon/Select.svelte'
   import UnsavedChangesDialog from '$lib/components/tablon/UnsavedChangesDialog.svelte'
-  import { deleteIssue, getIssue, getProject, listEpics, releaseIssue, updateIssue } from '$lib/api'
+  import {
+    deleteIssue,
+    getIssue,
+    getProject,
+    listAllIssues,
+    listEpics,
+    releaseIssue,
+    setIssueBlockedBy,
+    updateIssue,
+  } from '$lib/api'
   import type { UpdateIssueInput } from '$lib/api'
   import { isAbortError, messageOf } from '$lib/errors'
   import { subscribeProjectEvents } from '$lib/events'
@@ -23,7 +34,7 @@
   import { formatDate, relativeTime } from '$lib/format'
   import { toggleTask } from '$lib/markdown'
   import { ISSUE_STATUS_OPTIONS, PRIORITY_OPTIONS } from '$lib/meta'
-  import { navigate, projectPath, setNavigationGuard } from '$lib/router.svelte'
+  import { issuePath, navigate, projectPath, setNavigationGuard } from '$lib/router.svelte'
   import { cn } from '$lib/utils'
   import { inputClass, labelClass } from '$lib/ui'
   import type {
@@ -39,6 +50,7 @@
   let issue = $state<Issue | null>(null)
   let project = $state<Project | null>(null)
   let epics = $state<Epic[]>([])
+  let projectIssues = $state<Issue[]>([])
   let loading = $state(true)
   let error = $state('')
   let pageFocus = $state<HTMLDivElement>()
@@ -57,6 +69,10 @@
 
   let propertySaving = $state<string[]>([])
   let propertyError = $state('')
+
+  let blockerChoice = $state('')
+  let blockerSaving = $state(false)
+  let blockerError = $state('')
 
   let deleteOpen = $state(false)
   let deleting = $state(false)
@@ -90,6 +106,24 @@
     })),
   ])
 
+  const blockerOptions = $derived.by(() => {
+    const placeholder = { value: '', label: 'Add blocker…', tone: 'var(--text-3)' }
+    const current = issue
+    if (!current) return [placeholder]
+    const existing = new Set(current.blocked_by.map((blocker) => blocker.id))
+    return [
+      placeholder,
+      ...projectIssues
+        .filter((candidate) => candidate.id !== current.id && !existing.has(candidate.id))
+        .sort((a, b) => a.identifier.localeCompare(b.identifier))
+        .map((candidate) => ({
+          value: candidate.identifier,
+          label: `${candidate.identifier} — ${candidate.title}`,
+          tone: 'var(--text-3)',
+        })),
+    ]
+  })
+
   $effect(() => {
     if (!focusPending || !pageFocus) return
     focusPending = false
@@ -115,15 +149,17 @@
     loading = true
     error = ''
     try {
-      const [loadedIssue, loadedProject, loadedEpics] = await Promise.all([
+      const [loadedIssue, loadedProject, loadedEpics, loadedIssues] = await Promise.all([
         getIssue(issueRef, controller.signal),
         getProject(projectRef, controller.signal),
         listEpics(projectRef, controller.signal),
+        listAllIssues(projectRef, { signal: controller.signal }),
       ])
       if (request !== loadRequest) return
       issue = loadedIssue
       project = loadedProject
       epics = loadedEpics
+      projectIssues = loadedIssues.items
       titleDraft = loadedIssue.title
       descriptionDraft = loadedIssue.description
     } catch (err) {
@@ -262,6 +298,38 @@
     }
   }
 
+  async function changeBlockers(identifiers: string[]) {
+    if (!issue || blockerSaving) return
+    blockerSaving = true
+    blockerError = ''
+    try {
+      const updated = await setIssueBlockedBy(issue.identifier, identifiers)
+      issue = { ...issue, blocked_by: updated.blocked_by, updated_at: updated.updated_at }
+    } catch (err) {
+      blockerError = messageOf(err)
+    } finally {
+      blockerChoice = ''
+      blockerSaving = false
+      await tick()
+      document.getElementById('issue-add-blocker')?.focus()
+    }
+  }
+
+  function addBlocker(value: string) {
+    blockerChoice = value
+    if (!value || !issue || blockerSaving) return
+    const next = [...issue.blocked_by.map((blocker) => blocker.identifier), value]
+    void changeBlockers(next)
+  }
+
+  function removeBlocker(identifier: string) {
+    if (!issue || blockerSaving) return
+    const next = issue.blocked_by
+      .filter((blocker) => blocker.identifier !== identifier)
+      .map((blocker) => blocker.identifier)
+    void changeBlockers(next)
+  }
+
   async function releaseAgent() {
     if (!issue?.agent_id || releasing) return
     releasing = true
@@ -337,9 +405,20 @@
     }
   }
 
-  function eventMatches(event: ProjectEvent): boolean {
+  function isCurrentIssue(event: ProjectEvent): boolean {
     if (!issue) return false
     return event.issue_id === issue.id || event.identifier === issue.identifier
+  }
+
+  function isBlockerEvent(event: ProjectEvent): boolean {
+    if (!issue || !event.type.startsWith('issue.')) return false
+    return issue.blocked_by.some(
+      (blocker) => blocker.id === event.issue_id || blocker.identifier === event.identifier,
+    )
+  }
+
+  function eventMatches(event: ProjectEvent): boolean {
+    return isCurrentIssue(event) || isBlockerEvent(event)
   }
 
   $effect(() => {
@@ -350,6 +429,11 @@
       onEvent: (event) => {
         if (!eventMatches(event)) return
         if (event.type === 'issue.deleted') {
+          if (!isCurrentIssue(event)) {
+            void announce(`Blocker ${event.identifier ?? 'issue'} deleted`)
+            queueRefresh(true, false)
+            return
+          }
           void announce(`Issue ${event.identifier ?? issue?.identifier ?? ''} deleted`)
           void navigate(projectPath(projectRef))
           return
@@ -599,6 +683,67 @@
                 disabled={propertySaving.length > 0}
                 onchange={(value) => void updateProperty('epic_id', value || null)}
               />
+            </div>
+
+            <div>
+              <span class={labelClass}>Blocked by</span>
+              {#if issue.blocked_by.length > 0}
+                <ul class="mt-1.5 space-y-1.5" aria-label="Blocked by">
+                  {#each issue.blocked_by as blocker (blocker.id)}
+                    {@const href = issuePath(projectRef, blocker.identifier)}
+                    <li class="flex items-center gap-2 rounded-[6px] bg-[var(--blocked-bg)] px-2 py-1.5">
+                      <Ban
+                        size={13}
+                        strokeWidth={1.6}
+                        class="shrink-0 text-[var(--blocked-text)]"
+                        aria-hidden="true"
+                      />
+                      <a
+                        {href}
+                        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title={blocker.title}
+                        onclick={(event) => {
+                          event.preventDefault()
+                          void navigate(href)
+                        }}
+                      >
+                        <IssueId identifier={blocker.identifier} class="shrink-0" />
+                        <span class="truncate text-xs text-[var(--text-2)]">{blocker.title}</span>
+                      </a>
+                      <button
+                        type="button"
+                        class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-[5px] text-[var(--text-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 [@media(pointer:coarse)]:size-10"
+                        aria-label={`Remove blocker ${blocker.identifier}`}
+                        disabled={blockerSaving}
+                        onclick={() => removeBlocker(blocker.identifier)}
+                      >
+                        <X size={13} strokeWidth={1.8} aria-hidden="true" />
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="mt-1.5 text-xs text-[var(--text-3)]">Not blocked.</p>
+              {/if}
+
+              <label class={cn(labelClass, 'mt-3 block')} for="issue-add-blocker">Add blocker</label>
+              <Select
+                id="issue-add-blocker"
+                value={blockerChoice}
+                options={blockerOptions}
+                disabled={blockerSaving}
+                onchange={addBlocker}
+              />
+
+              {#if blockerError}
+                <p
+                  class="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  role="alert"
+                  data-blocker-error
+                >
+                  {blockerError}
+                </p>
+              {/if}
             </div>
           </div>
 

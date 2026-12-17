@@ -13,8 +13,16 @@ const issue: Issue = {
   status: 'todo',
   priority: 'high',
   agent_id: null,
+  blocked_by: [],
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',
+}
+
+const blockedIssue: Issue = {
+  ...issue,
+  blocked_by: [
+    { id: 'blocker-1', identifier: 'TABLON-12', title: 'Blocker issue', status: 'todo' },
+  ],
 }
 
 let app: ReturnType<typeof mount> | null = null
@@ -65,5 +73,27 @@ describe('BoardCard', () => {
     expect(done).toBeTruthy()
     done?.click()
     expect(p.onmove).toHaveBeenCalledWith(issue, 'done')
+  })
+
+  it('renders no blocked state for an unblocked issue', () => {
+    app = mount(BoardCard, { target: document.body, props: props() })
+    const card = document.querySelector('[data-issue-id="issue-1"]') as HTMLElement
+    expect(card.hasAttribute('data-blocked')).toBe(false)
+    expect(card.querySelector('[data-blocked-hint]')).toBeNull()
+  })
+
+  it('marks a blocked card with the blocked surface and hint', () => {
+    app = mount(BoardCard, {
+      target: document.body,
+      props: props({ issue: blockedIssue }),
+    })
+    const card = document.querySelector('[data-issue-id="issue-1"]') as HTMLElement
+    expect(card.getAttribute('data-blocked')).toBe('true')
+    expect(card.className).toContain('bg-[var(--blocked-bg)]')
+    expect(card.className).toContain('hover:bg-[var(--blocked-bg-hover)]')
+    expect(card.className).not.toContain('bg-[var(--surface-1)]')
+    const hint = card.querySelector('[data-blocked-hint]')
+    expect(hint?.textContent).toContain('TABLON-12')
+    expect(hint?.getAttribute('title')).toBe('Blocked by TABLON-12')
   })
 })
