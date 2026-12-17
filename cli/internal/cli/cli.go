@@ -313,6 +313,24 @@ func provided(fs *flag.FlagSet) map[string]bool {
 	return set
 }
 
+type stringListFlag struct {
+	name   string
+	values []string
+}
+
+func (f *stringListFlag) String() string {
+	return strings.Join(f.values, ",")
+}
+
+func (f *stringListFlag) Set(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return fmt.Errorf("--%s cannot be empty", f.name)
+	}
+	f.values = append(f.values, value)
+	return nil
+}
+
 func printGlobalHelp(w io.Writer) {
 	fmt.Fprint(w, `tablon - lightweight CLI for Tablon
 
@@ -383,9 +401,9 @@ func usageFor(name string) string {
 	case "issue get":
 		return "Usage: tablon issue get <ref>"
 	case "issue create":
-		return "Usage: tablon issue create --project <ref> --title TEXT [--description TEXT] [--status] [--priority] [--epic] [--agent] [--idempotency-key]"
+		return "Usage: tablon issue create --project <ref> --title TEXT [--description TEXT] [--status] [--priority] [--epic] [--agent] [--blocked-by REF] [--idempotency-key]"
 	case "issue update":
-		return "Usage: tablon issue update <ref> [--title TEXT] [--description TEXT] [--status] [--priority] [--epic] [--clear-epic]"
+		return "Usage: tablon issue update <ref> [--title TEXT] [--description TEXT] [--status] [--priority] [--epic] [--clear-epic] [--blocked-by REF] [--clear-blocked-by]"
 	case "issue comments":
 		return "Usage: tablon issue comments <ref> [--limit N] [--cursor CURSOR]"
 	case "issue comment":
@@ -730,6 +748,9 @@ func (c *commandContext) issueCreate(args []string) error {
 	epic := fs.String("epic", "", "epic id")
 	agent := fs.String("agent", "", "agent id")
 	key := fs.String("idempotency-key", "", "idempotency key")
+	var blockedBy stringListFlag
+	blockedBy.name = "blocked-by"
+	fs.Var(&blockedBy, "blocked-by", "blocker issue ref (repeatable)")
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -751,6 +772,9 @@ func (c *commandContext) issueCreate(args []string) error {
 	}
 	if *agent != "" {
 		body["agent_id"] = *agent
+	}
+	if len(blockedBy.values) > 0 {
+		body["blocked_by"] = blockedBy.values
 	}
 	headers, err := idempotencyHeader(*key)
 	if err != nil {
@@ -775,6 +799,10 @@ func (c *commandContext) issueUpdate(args []string) error {
 	priority := fs.String("priority", "", "issue priority")
 	epic := fs.String("epic", "", "epic id")
 	clearEpic := fs.Bool("clear-epic", false, "remove the epic")
+	var blockedBy stringListFlag
+	blockedBy.name = "blocked-by"
+	fs.Var(&blockedBy, "blocked-by", "blocker issue ref (repeatable); replaces the full set")
+	clearBlockedBy := fs.Bool("clear-blocked-by", false, "clear all blockers")
 	positionals, err := parseCommand(fs, args)
 	if err != nil {
 		return err
@@ -784,6 +812,9 @@ func (c *commandContext) issueUpdate(args []string) error {
 	}
 	if *epic != "" && *clearEpic {
 		return &usageError{msg: "--epic and --clear-epic cannot be used together"}
+	}
+	if len(blockedBy.values) > 0 && *clearBlockedBy {
+		return &usageError{msg: "--blocked-by and --clear-blocked-by cannot be used together"}
 	}
 	set := provided(fs)
 	body := map[string]any{}
@@ -804,6 +835,12 @@ func (c *commandContext) issueUpdate(args []string) error {
 	}
 	if set["clear-epic"] && *clearEpic {
 		body["epic_id"] = nil
+	}
+	if set["blocked-by"] {
+		body["blocked_by"] = blockedBy.values
+	}
+	if set["clear-blocked-by"] && *clearBlockedBy {
+		body["blocked_by"] = []string{}
 	}
 	if len(body) == 0 {
 		return &usageError{msg: "issue update needs at least one field"}

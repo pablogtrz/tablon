@@ -108,6 +108,13 @@ type Epic struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
+type IssueRef struct {
+	ID         string      `json:"id"`
+	Identifier string      `json:"identifier"`
+	Title      string      `json:"title"`
+	Status     IssueStatus `json:"status"`
+}
+
 type Issue struct {
 	ID          string      `json:"id"`
 	Identifier  string      `json:"identifier"`
@@ -118,6 +125,7 @@ type Issue struct {
 	Status      IssueStatus `json:"status"`
 	Priority    Priority    `json:"priority"`
 	AgentID     *string     `json:"agent_id"`
+	BlockedBy   []IssueRef  `json:"blocked_by"`
 	CreatedAt   time.Time   `json:"created_at"`
 	UpdatedAt   time.Time   `json:"updated_at"`
 }

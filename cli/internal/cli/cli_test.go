@@ -48,6 +48,7 @@ func (f *fakeAPI) handler(w http.ResponseWriter, r *http.Request) {
 		"status":      "todo",
 		"priority":    "high",
 		"agent_id":    nil,
+		"blocked_by":  []any{},
 		"created_at":  "2026-11-24T10:00:00Z",
 		"updated_at":  "2026-11-24T10:00:00Z",
 	}
@@ -119,9 +120,36 @@ func (f *fakeAPI) handler(w http.ResponseWriter, r *http.Request) {
 		write(201, issue)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/PROJ-1":
 		write(200, issue)
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/BLOCKED":
+		write(200, map[string]any{
+			"id": "issue-blocked", "identifier": "PROJ-2", "project_id": "project-1",
+			"epic_id": nil, "title": "Blocked issue", "description": "Waiting",
+			"status": "todo", "priority": "high", "agent_id": nil,
+			"blocked_by": []any{
+				map[string]any{"id": "issue-a", "identifier": "PROJ-3", "title": "A", "status": "done"},
+				map[string]any{"id": "issue-b", "identifier": "PROJ-4", "title": "B", "status": "in-progress"},
+			},
+			"created_at": "2026-11-24T10:00:00Z", "updated_at": "2026-11-24T10:00:00Z",
+		})
 	case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/issues/PROJ-1":
 		for key, value := range f.lastBody {
 			issue[key] = value
+		}
+		if rawRefs, ok := issue["blocked_by"].([]any); ok {
+			refs := make([]any, 0, len(rawRefs))
+			for _, raw := range rawRefs {
+				if ref, ok := raw.(map[string]any); ok {
+					refs = append(refs, ref)
+					continue
+				}
+				if value, ok := raw.(string); ok {
+					refs = append(refs, map[string]any{
+						"id": "id-" + value, "identifier": value,
+						"title": "Blocker " + value, "status": "todo",
+					})
+				}
+			}
+			issue["blocked_by"] = refs
 		}
 		write(200, issue)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/PROJ-1/comments":
@@ -490,6 +518,91 @@ func TestIssueUpdateClearEpicHonorsFalse(t *testing.T) {
 	code, _, _ = run([]string{"issue", "update", "PROJ-1", "--clear-epic=false"}, nil, "")
 	if code != 2 {
 		t.Fatalf("false-only code = %d, want usage error 2", code)
+	}
+}
+
+func TestIssueBlockingFlagsAndOutput(t *testing.T) {
+	f, run := newFake(t)
+
+	code, _, errOut := run([]string{
+		"issue", "create", "--project", "PROJ", "--title", "Blocked",
+		"--blocked-by", "PROJ-2", "--blocked-by=PROJ-3", "--compact",
+	}, nil, "")
+	if code != 0 {
+		t.Fatalf("create code = %d, stderr = %s", code, errOut)
+	}
+	createRefs, ok := f.lastBody["blocked_by"].([]any)
+	if !ok || len(createRefs) != 2 || createRefs[0] != "PROJ-2" || createRefs[1] != "PROJ-3" {
+		t.Fatalf("create blocked_by = %#v (body %+v)", f.lastBody["blocked_by"], f.lastBody)
+	}
+
+	code, _, _ = run([]string{
+		"issue", "create", "--project", "PROJ", "--title", "Blocked", "--blocked-by", "  ",
+	}, nil, "")
+	if code != 2 {
+		t.Fatalf("empty blocked-by code = %d, want 2", code)
+	}
+
+	code, _, errOut = run([]string{
+		"issue", "update", "PROJ-1", "--blocked-by", "PROJ-2", "--blocked-by", "PROJ-3", "--compact",
+	}, nil, "")
+	if code != 0 {
+		t.Fatalf("update code = %d, stderr = %s", code, errOut)
+	}
+	updateRefs, ok := f.lastBody["blocked_by"].([]any)
+	if !ok || len(updateRefs) != 2 || updateRefs[0] != "PROJ-2" || updateRefs[1] != "PROJ-3" {
+		t.Fatalf("update blocked_by = %#v (body %+v)", f.lastBody["blocked_by"], f.lastBody)
+	}
+
+	code, _, errOut = run([]string{
+		"issue", "update", "PROJ-1", "--clear-blocked-by", "--compact",
+	}, nil, "")
+	if code != 0 {
+		t.Fatalf("clear code = %d, stderr = %s", code, errOut)
+	}
+	clearValue, ok := f.lastBody["blocked_by"]
+	if !ok {
+		t.Fatalf("clear body missing blocked_by: %+v", f.lastBody)
+	}
+	clearRefs, ok := clearValue.([]any)
+	if !ok || len(clearRefs) != 0 {
+		t.Fatalf("clear blocked_by = %#v, want empty array", clearValue)
+	}
+
+	code, _, _ = run([]string{
+		"issue", "update", "PROJ-1", "--blocked-by", "PROJ-2", "--clear-blocked-by",
+	}, nil, "")
+	if code != 2 {
+		t.Fatalf("mutually exclusive code = %d, want 2", code)
+	}
+
+	code, out, errOut := run([]string{"issue", "get", "PROJ-1"}, nil, "")
+	if code != 0 {
+		t.Fatalf("human get code = %d, stderr = %s", code, errOut)
+	}
+	if !strings.Contains(out, "Blocked by: -\n") {
+		t.Fatalf("human empty blocked output = %q", out)
+	}
+
+	code, out, errOut = run([]string{"issue", "get", "BLOCKED"}, nil, "")
+	if code != 0 {
+		t.Fatalf("human blocked code = %d, stderr = %s", code, errOut)
+	}
+	if !strings.Contains(out, "Blocked by: PROJ-3, PROJ-4\n") {
+		t.Fatalf("human blocked output = %q", out)
+	}
+
+	code, out, errOut = run([]string{"issue", "get", "PROJ-1", "--json"}, nil, "")
+	if code != 0 {
+		t.Fatalf("json get code = %d, stderr = %s", code, errOut)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(out), &decoded); err != nil {
+		t.Fatalf("decode json: %v\n%s", err, out)
+	}
+	refs, ok := decoded["blocked_by"].([]any)
+	if !ok || len(refs) != 0 {
+		t.Fatalf("json blocked_by = %#v, want empty array", decoded["blocked_by"])
 	}
 }
 

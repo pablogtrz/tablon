@@ -33,6 +33,20 @@ func (n *nullableString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type stringListField struct {
+	Set    bool
+	Values []string
+}
+
+func (f *stringListField) UnmarshalJSON(data []byte) error {
+	f.Set = true
+	if string(data) == "null" {
+		f.Values = []string{}
+		return nil
+	}
+	return json.Unmarshal(data, &f.Values)
+}
+
 type errorResponse struct {
 	Error errorDetail `json:"error"`
 }

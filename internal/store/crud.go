@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/pablogtrz/tablon/internal/domain"
@@ -274,6 +275,20 @@ func (s *Store) createIssueTx(ctx context.Context, tx *sql.Tx, i domain.Issue) (
 		}
 		return domain.Issue{}, err
 	}
+	if i.BlockedBy == nil {
+		i.BlockedBy = []domain.IssueRef{}
+	}
+	for _, ref := range i.BlockedBy {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO issue_blocks (blocked_id, blocker_id, created_at) VALUES (?, ?, ?)`,
+			i.ID, ref.ID, formatTime(i.CreatedAt),
+		); err != nil {
+			if isForeignKey(err) {
+				return domain.Issue{}, domain.ErrNotFound
+			}
+			return domain.Issue{}, err
+		}
+	}
 	return i, nil
 }
 
@@ -288,6 +303,11 @@ func (s *Store) GetIssue(ctx context.Context, ref string) (domain.Issue, error) 
 	if err != nil {
 		return domain.Issue{}, notFound(err)
 	}
+	blockedBy, err := s.loadBlockedBy(ctx, []string{i.ID})
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	i.BlockedBy = blockedBy[i.ID]
 	return i, nil
 }
 
@@ -370,6 +390,9 @@ func (s *Store) ListIssues(ctx context.Context, projectID string, q domain.Issue
 	if err := rows.Err(); err != nil {
 		return domain.Page[domain.Issue]{}, err
 	}
+	if err := rows.Close(); err != nil {
+		return domain.Page[domain.Issue]{}, err
+	}
 
 	page := domain.Page[domain.Issue]{Items: items}
 	if len(items) > limit {
@@ -380,7 +403,73 @@ func (s *Store) ListIssues(ctx context.Context, projectID string, q domain.Issue
 			ID:    last.ID,
 		})
 	}
+	if len(page.Items) > 0 {
+		ids := make([]string, 0, len(page.Items))
+		for _, item := range page.Items {
+			ids = append(ids, item.ID)
+		}
+		blockedBy, err := s.loadBlockedBy(ctx, ids)
+		if err != nil {
+			return domain.Page[domain.Issue]{}, err
+		}
+		for idx := range page.Items {
+			page.Items[idx].BlockedBy = blockedBy[page.Items[idx].ID]
+		}
+	}
 	return page, nil
+}
+
+func (s *Store) loadBlockedBy(ctx context.Context, issueIDs []string) (map[string][]domain.IssueRef, error) {
+	result := make(map[string][]domain.IssueRef, len(issueIDs))
+	unique := make([]string, 0, len(issueIDs))
+	for _, id := range issueIDs {
+		if _, ok := result[id]; ok {
+			continue
+		}
+		result[id] = []domain.IssueRef{}
+		unique = append(unique, id)
+	}
+
+	const chunkSize = 500
+	for start := 0; start < len(unique); start += chunkSize {
+		end := start + chunkSize
+		if end > len(unique) {
+			end = len(unique)
+		}
+		chunk := unique[start:end]
+		placeholders := make([]string, len(chunk))
+		args := make([]any, len(chunk))
+		for idx, id := range chunk {
+			placeholders[idx] = "?"
+			args[idx] = id
+		}
+		query := `SELECT b.blocked_id, i.id, i.identifier, i.title, i.status
+			FROM issue_blocks b
+			JOIN issues i ON i.id = b.blocker_id
+			WHERE b.blocked_id IN (` + strings.Join(placeholders, ",") + `)
+			ORDER BY i.identifier ASC, i.id ASC`
+		rows, err := s.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var blockedID string
+			var ref domain.IssueRef
+			if err := rows.Scan(&blockedID, &ref.ID, &ref.Identifier, &ref.Title, &ref.Status); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			result[blockedID] = append(result[blockedID], ref)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
 }
 
 func (s *Store) UpdateIssue(ctx context.Context, i domain.Issue) error {
@@ -396,6 +485,65 @@ func (s *Store) UpdateIssue(ctx context.Context, i domain.Issue) error {
 		return err
 	}
 	return requireOne(res)
+}
+
+func (s *Store) UpdateIssueWithBlockedBy(ctx context.Context, i domain.Issue, blockerIDs []string, at time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE issues
+		SET title = ?, description = ?, status = ?, priority = ?, epic_id = ?, updated_at = ?
+		WHERE id = ?
+	`, i.Title, i.Description, i.Status, i.Priority, i.EpicID, formatTime(at), i.ID)
+	if err != nil {
+		if isForeignKey(err) {
+			return domain.ErrNotFound
+		}
+		return err
+	}
+	if err := requireOne(res); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM issue_blocks WHERE blocked_id = ?`, i.ID,
+	); err != nil {
+		return err
+	}
+	for _, blockerID := range blockerIDs {
+		if blockerID == i.ID {
+			return domain.Invalid("blocked_by", "would create a cycle")
+		}
+		var one int
+		err := tx.QueryRowContext(ctx, `
+			WITH RECURSIVE deps(id) AS (
+				SELECT blocker_id FROM issue_blocks WHERE blocked_id = ?
+				UNION
+				SELECT ib.blocker_id FROM issue_blocks ib JOIN deps d ON ib.blocked_id = d.id
+			)
+			SELECT 1 FROM deps WHERE id = ? LIMIT 1
+		`, blockerID, i.ID).Scan(&one)
+		if err == nil {
+			return domain.Invalid("blocked_by", "would create a cycle")
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO issue_blocks (blocked_id, blocker_id, created_at)
+			VALUES (?, ?, ?)
+		`, i.ID, blockerID, formatTime(at)); err != nil {
+			if isForeignKey(err) {
+				return domain.ErrNotFound
+			}
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) DeleteIssue(ctx context.Context, ref string) error {

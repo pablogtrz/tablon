@@ -144,8 +144,15 @@ func TestOpenAPIContract(t *testing.T) {
 		Description: "Activity gate.",
 		Status:      domain.IssueBacklog,
 		Priority:    domain.PriorityHigh,
+		BlockedBy:   []domain.IssueRef{},
 		CreatedAt:   now,
 		UpdatedAt:   now,
+	}
+	issueRef := domain.IssueRef{
+		ID:         "01a20a51-31f0-723a-8b2a-5e8d12aec8b0",
+		Identifier: "TABLON-12",
+		Title:      "Foundation",
+		Status:     domain.IssueDone,
 	}
 	comment := domain.Comment{
 		ID:        "01a20a51-330b-7a6b-8197-e47fca889efb",
@@ -177,6 +184,7 @@ func TestOpenAPIContract(t *testing.T) {
 			UpdatedAt:   now,
 		}},
 	})
+	validateComponent(t, spec, "IssueRef", issueRef)
 	validateComponent(t, spec, "Issue", issue)
 	validateComponent(t, spec, "IssuePage", domain.Page[domain.Issue]{
 		Items:      []domain.Issue{issue},

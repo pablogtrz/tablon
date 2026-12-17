@@ -236,20 +236,22 @@ func (s *Server) deleteEpic(w http.ResponseWriter, r *http.Request) {
 }
 
 type createIssueRequest struct {
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	Status      string  `json:"status"`
-	Priority    string  `json:"priority"`
-	EpicID      *string `json:"epic_id"`
-	AgentID     *string `json:"agent_id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Status      string   `json:"status"`
+	Priority    string   `json:"priority"`
+	EpicID      *string  `json:"epic_id"`
+	AgentID     *string  `json:"agent_id"`
+	BlockedBy   []string `json:"blocked_by"`
 }
 
 type updateIssueRequest struct {
-	Title       *string        `json:"title"`
-	Description *string        `json:"description"`
-	Status      *string        `json:"status"`
-	Priority    *string        `json:"priority"`
-	EpicID      nullableString `json:"epic_id"`
+	Title       *string         `json:"title"`
+	Description *string         `json:"description"`
+	Status      *string         `json:"status"`
+	Priority    *string         `json:"priority"`
+	EpicID      nullableString  `json:"epic_id"`
+	BlockedBy   stringListField `json:"blocked_by"`
 }
 
 type issueStatusRequest struct {
@@ -308,6 +310,7 @@ func (s *Server) createIssue(w http.ResponseWriter, r *http.Request) {
 			Priority:    req.Priority,
 			EpicID:      req.EpicID,
 			AgentID:     req.AgentID,
+			BlockedBy:   req.BlockedBy,
 		},
 		r.Header.Get("Idempotency-Key"),
 		requestFingerprint(r, raw),
@@ -340,12 +343,14 @@ func (s *Server) updateIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i, err := s.svc.UpdateIssue(r.Context(), r.PathValue("issueRef"), service.UpdateIssueInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
-		Priority:    req.Priority,
-		EpicIDSet:   req.EpicID.Set,
-		EpicID:      req.EpicID.Value,
+		Title:        req.Title,
+		Description:  req.Description,
+		Status:       req.Status,
+		Priority:     req.Priority,
+		EpicIDSet:    req.EpicID.Set,
+		EpicID:       req.EpicID.Value,
+		BlockedBySet: req.BlockedBy.Set,
+		BlockedBy:    req.BlockedBy.Values,
 	})
 	if err != nil {
 		handleError(w, s.logger, err)

@@ -179,6 +179,7 @@ func scanIssue(row rowScanner) (domain.Issue, error) {
 	if agentID.Valid {
 		i.AgentID = &agentID.String
 	}
+	i.BlockedBy = []domain.IssueRef{}
 	i.CreatedAt = parseTime(created)
 	i.UpdatedAt = parseTime(updated)
 	return i, nil

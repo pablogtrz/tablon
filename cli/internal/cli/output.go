@@ -127,8 +127,16 @@ func printIssue(w io.Writer, i domain.Issue, compact bool) error {
 	if i.AgentID != nil {
 		agent = *i.AgentID
 	}
-	fmt.Fprintf(w, "ID: %s\nTitle: %s\nStatus: %s\nPriority: %s\nEpic: %s\nAgent: %s\nDescription: %s\n",
-		i.Identifier, singleLine(i.Title), i.Status, i.Priority, epic, agent, singleLine(i.Description))
+	blockedBy := "-"
+	if len(i.BlockedBy) > 0 {
+		ids := make([]string, 0, len(i.BlockedBy))
+		for _, ref := range i.BlockedBy {
+			ids = append(ids, ref.Identifier)
+		}
+		blockedBy = strings.Join(ids, ", ")
+	}
+	fmt.Fprintf(w, "ID: %s\nTitle: %s\nStatus: %s\nPriority: %s\nEpic: %s\nAgent: %s\nBlocked by: %s\nDescription: %s\n",
+		i.Identifier, singleLine(i.Title), i.Status, i.Priority, epic, agent, blockedBy, singleLine(i.Description))
 	return nil
 }
 

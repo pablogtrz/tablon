@@ -67,12 +67,15 @@ tablon issue list --project <project> [--status STATUS] [--priority PRIORITY] \
   [--epic EPIC] [--q TEXT] [--sort FIELD] [--order asc|desc] [--limit N] [--cursor CURSOR]
 tablon issue get <issue>
 tablon issue create --project <project> --title TEXT [--description TEXT] [--status STATUS] \
-  [--priority PRIORITY] [--epic EPIC] [--agent AGENT] [--idempotency-key KEY]
+  [--priority PRIORITY] [--epic EPIC] [--agent AGENT] [--blocked-by REF]... [--idempotency-key KEY]
 tablon issue update <issue> [--title TEXT] [--description TEXT] [--status STATUS] \
-  [--priority PRIORITY] [--epic EPIC | --clear-epic]
+  [--priority PRIORITY] [--epic EPIC | --clear-epic] \
+  ([--blocked-by REF]... | [--clear-blocked-by])
 ```
 
 `<issue>` accepts a UUID or an identifier such as `TABLON-17`. Statuses: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`. Priorities: `urgent`, `high`, `medium`, `low`, `none`.
+
+`--blocked-by` accepts an issue identifier or UUID (repeatable) and replaces the full blocker set on update; blockers must exist in the same project and cycles are rejected. `--clear-blocked-by` clears all blockers and cannot be combined with `--blocked-by`. Human output for `issue get`, `issue create` and `issue update` includes `Blocked by: TABLON-12, TABLON-15` (or `-`); `--json` includes `blocked_by`.
 
 Sort fields: `created_at`, `updated_at`, `identifier`, `priority`. Pages default to 50 items, maximum 200.
 

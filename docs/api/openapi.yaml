@@ -383,6 +383,7 @@ paths:
                     status: backlog
                     priority: high
                     agent_id: null
+                    blocked_by: []
                     created_at: '2026-11-23T21:30:23.115679Z'
                     updated_at: '2026-11-24T09:52:12.812718Z'
                 next_cursor: eyJ2IjoiMjAyNi0xMS0yNFQwOTo1MjoxMi44MTI3MThaIiwiaWQiOiIwMWEyMGE1MS0zMjBiLTdhNmItODE5Ny1lNDdmY2E4ODllZmIifQ
@@ -453,7 +454,7 @@ paths:
       tags: [Issues]
       operationId: updateIssue
       summary: Update an issue
-      description: "Last write wins. Send `epic_id: null` to clear the epic."
+      description: "Last write wins. `epic_id: null` clears the epic; `blocked_by` replaces blockers."
       requestBody:
         required: true
         content:
@@ -1119,9 +1120,24 @@ components:
           items:
             $ref: '#/components/schemas/Epic'
 
+    IssueRef:
+      type: object
+      required: [id, identifier, title, status]
+      properties:
+        id:
+          type: string
+        identifier:
+          type: string
+          example: TABLON-25
+        title:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/IssueStatus'
+
     Issue:
       type: object
-      required: [id, identifier, project_id, epic_id, title, description, status, priority, agent_id, created_at, updated_at]
+      required: [id, identifier, project_id, epic_id, title, description, status, priority, agent_id, blocked_by, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1147,6 +1163,10 @@ components:
           type: string
           nullable: true
           maxLength: 100
+        blocked_by:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueRef'
         created_at:
           type: string
           format: date-time
@@ -1337,6 +1357,11 @@ components:
         agent_id:
           type: string
           maxLength: 100
+        blocked_by:
+          type: array
+          items:
+            type: string
+          description: Issue identifiers or UUIDs in the same project.
 
     UpdateIssueRequest:
       type: object
@@ -1355,6 +1380,12 @@ components:
         epic_id:
           type: string
           nullable: true
+        blocked_by:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: "Replaces the full blocker set. Send `[]` or `null` to clear."
 
     IssueStatusRequest:
       type: object

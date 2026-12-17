@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -353,15 +355,18 @@ type CreateIssueInput struct {
 	Priority    string
 	EpicID      *string
 	AgentID     *string
+	BlockedBy   []string
 }
 
 type UpdateIssueInput struct {
-	Title       *string
-	Description *string
-	Status      *string
-	Priority    *string
-	EpicID      *string
-	EpicIDSet   bool
+	Title        *string
+	Description  *string
+	Status       *string
+	Priority     *string
+	EpicID       *string
+	EpicIDSet    bool
+	BlockedBy    []string
+	BlockedBySet bool
 }
 
 func (s *Service) CreateIssue(ctx context.Context, projectRef string, in CreateIssueInput) (domain.Issue, error) {
@@ -412,6 +417,10 @@ func (s *Service) CreateIssueIdempotent(
 	if err != nil {
 		return domain.Issue{}, false, err
 	}
+	blockers, err := s.resolveBlockers(ctx, project.ID, "", in.BlockedBy)
+	if err != nil {
+		return domain.Issue{}, false, err
+	}
 
 	now := s.now().UTC()
 	i := domain.Issue{
@@ -423,6 +432,7 @@ func (s *Service) CreateIssueIdempotent(
 		Status:      status,
 		Priority:    priority,
 		AgentID:     agentID,
+		BlockedBy:   blockers,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -523,19 +533,80 @@ func (s *Service) UpdateIssue(ctx context.Context, ref string, in UpdateIssueInp
 		}
 		i.EpicID = epicID
 	}
+	var blockerIDs []string
+	if in.BlockedBySet {
+		blockers, err := s.resolveBlockers(ctx, i.ProjectID, i.ID, in.BlockedBy)
+		if err != nil {
+			return domain.Issue{}, err
+		}
+		blockerIDs = make([]string, len(blockers))
+		for idx, blocker := range blockers {
+			blockerIDs[idx] = blocker.ID
+		}
+	}
 
-	i.UpdatedAt = s.now().UTC()
-	if err := s.store.UpdateIssue(ctx, i); err != nil {
+	now := s.now().UTC()
+	i.UpdatedAt = now
+	if in.BlockedBySet {
+		if err := s.store.UpdateIssueWithBlockedBy(ctx, i, blockerIDs, now); err != nil {
+			return domain.Issue{}, err
+		}
+	} else if err := s.store.UpdateIssue(ctx, i); err != nil {
+		return domain.Issue{}, err
+	}
+	fresh, err := s.store.GetIssue(ctx, i.ID)
+	if err != nil {
 		return domain.Issue{}, err
 	}
 	s.publish(events.Event{
 		Type:       "issue.updated",
-		ProjectID:  i.ProjectID,
-		IssueID:    i.ID,
-		Identifier: i.Identifier,
-		UpdatedAt:  eventTime(i.UpdatedAt),
+		ProjectID:  fresh.ProjectID,
+		IssueID:    fresh.ID,
+		Identifier: fresh.Identifier,
+		UpdatedAt:  eventTime(fresh.UpdatedAt),
 	})
-	return i, nil
+	return fresh, nil
+}
+
+func (s *Service) resolveBlockers(ctx context.Context, projectID, selfID string, refs []string) ([]domain.IssueRef, error) {
+	resolved := make([]domain.IssueRef, 0, len(refs))
+	seen := make(map[string]bool, len(refs))
+	for _, raw := range refs {
+		ref := strings.TrimSpace(raw)
+		if ref == "" {
+			return nil, domain.Invalid("blocked_by", "must contain non-empty issue references")
+		}
+		blocker, err := s.store.GetIssue(ctx, ref)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return nil, domain.Invalid("blocked_by", fmt.Sprintf("issue %s does not exist", ref))
+			}
+			return nil, err
+		}
+		if blocker.ProjectID != projectID {
+			return nil, domain.Invalid("blocked_by", "blocker must belong to the same project")
+		}
+		if selfID != "" && blocker.ID == selfID {
+			return nil, domain.Invalid("blocked_by", "an issue cannot block itself")
+		}
+		if seen[blocker.ID] {
+			continue
+		}
+		seen[blocker.ID] = true
+		resolved = append(resolved, domain.IssueRef{
+			ID:         blocker.ID,
+			Identifier: blocker.Identifier,
+			Title:      blocker.Title,
+			Status:     blocker.Status,
+		})
+	}
+	sort.Slice(resolved, func(i, j int) bool {
+		if resolved[i].Identifier != resolved[j].Identifier {
+			return resolved[i].Identifier < resolved[j].Identifier
+		}
+		return resolved[i].ID < resolved[j].ID
+	})
+	return resolved, nil
 }
 
 func (s *Service) UpdateIssueStatus(ctx context.Context, ref, status string) (domain.Issue, error) {
