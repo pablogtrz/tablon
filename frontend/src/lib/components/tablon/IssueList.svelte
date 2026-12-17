@@ -239,7 +239,7 @@
         {onstatuschange}
       />
     {:else}
-      <div class="space-y-6">
+      <div class="space-y-4 sm:space-y-6">
         {#each groups as group, index (group.key)}
           {@const statusMeta = group.kind === 'status' ? ISSUE_STATUS_META[group.key as keyof typeof ISSUE_STATUS_META] : null}
           {@const pinned = group.kind === 'epic' && pinnedSet.has(group.key)}
@@ -248,8 +248,14 @@
             aria-labelledby={`issue-group-${index}`}
             data-group={group.key}
             data-collapsed={collapsed || undefined}
+            class="overflow-hidden rounded-lg border border-border bg-[var(--surface-1)] sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent"
           >
-            <div class="flex items-center gap-2 border-b border-border py-2">
+            <div
+              class={cn(
+                'flex items-center gap-2 border-b border-border bg-[var(--surface-2)] px-3 py-2.5 sm:border-b sm:bg-transparent sm:px-0 sm:py-2',
+                collapsed && 'border-b-0',
+              )}
+            >
               <h3 id={`issue-group-${index}`} class="min-w-0 text-xs font-semibold text-foreground">
                 <button
                   type="button"
