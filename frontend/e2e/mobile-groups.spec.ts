@@ -46,10 +46,11 @@ async function sectionStyles(page: Page, key: string) {
       sectionBorderTopWidth: parseFloat(sectionStyle.borderTopWidth),
       sectionBorderRadius: parseFloat(sectionStyle.borderTopLeftRadius),
       headerBg: headerStyle.backgroundColor,
+      headerBorderTopWidth: parseFloat(headerStyle.borderTopWidth),
       headerBorderBottomWidth: parseFloat(headerStyle.borderBottomWidth),
+      headerBorderRadius: parseFloat(headerStyle.borderTopLeftRadius),
       headerPaddingLeft: parseFloat(headerStyle.paddingLeft),
       headerPaddingTop: parseFloat(headerStyle.paddingTop),
-      bodyBg: getComputedStyle(document.body).backgroundColor,
     }
   }, key)
 }
@@ -119,7 +120,7 @@ test.describe('mobile grouped list separation', () => {
   })
 
   for (const width of [360, 390]) {
-    test(`renders bordered surface-1 cards with tinted header bands and gaps at ${width}px`, async ({
+    test(`renders flat rows under rounded header strips with clear gaps at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -136,19 +137,20 @@ test.describe('mobile grouped list separation', () => {
       for (const epic of [alpha, beta]) {
         const section = groupSection(page, epic.id)
         const styles = await sectionStyles(page, epic.id)
-        expect(isTransparent(styles.sectionBg), `section ${epic.title} has surface background`).toBe(
-          false,
-        )
-        expect(styles.sectionBorderTopWidth, `section ${epic.title} has border`).toBeGreaterThanOrEqual(1)
-        expect(styles.sectionBorderRadius, `section ${epic.title} is rounded`).toBeGreaterThan(0)
+        expect(
+          isTransparent(styles.sectionBg),
+          `section ${epic.title} is flat on the page surface, not a card shell`,
+        ).toBe(true)
+        expect(styles.sectionBorderTopWidth, `section ${epic.title} has no outer border`).toBe(0)
+        expect(styles.sectionBorderRadius, `section ${epic.title} has no outer radius`).toBe(0)
         expect(
           isTransparent(styles.headerBg),
-          `header ${epic.title} has a tinted background`,
+          `header ${epic.title} has a tinted strip`,
         ).toBe(false)
-        expect(styles.headerBg).not.toBe(styles.sectionBg)
-        expect(styles.headerBg).not.toBe(styles.bodyBg)
+        expect(styles.headerBorderTopWidth, `header ${epic.title} has a border`).toBeGreaterThanOrEqual(1)
+        expect(styles.headerBorderRadius, `header ${epic.title} is rounded`).toBeGreaterThan(0)
         expect(styles.headerPaddingLeft).toBeGreaterThan(0)
-        expect(styles.headerPaddingTop).toBeGreaterThan(8)
+        expect(styles.headerPaddingTop).toBeGreaterThan(0)
         expect(styles.headerBorderBottomWidth).toBeGreaterThanOrEqual(1)
         await expect(section).toBeVisible()
       }
@@ -156,15 +158,13 @@ test.describe('mobile grouped list separation', () => {
       const boxes = await sectionBoxes(page)
       for (let index = 0; index < boxes.length - 1; index += 1) {
         const gap = boxes[index + 1].top - boxes[index].bottom
-        expect(gap, `gap between group ${index} and ${index + 1}`).toBeGreaterThanOrEqual(12)
+        expect(gap, `gap between group ${index} and ${index + 1}`).toBeGreaterThanOrEqual(16)
       }
       await expectNoOverflow(page, width)
     })
   }
 
-  test('keeps a collapsed group as a distinct bordered header-only card on mobile', async ({
-    page,
-  }) => {
+  test('keeps a collapsed group as a header-only strip on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 })
     await page.goto(`/projects/${project.identifier}`)
     await groupByEpic(page)
@@ -178,11 +178,12 @@ test.describe('mobile grouped list separation', () => {
     await expect(section.locator('li[data-issue-id]')).toBeHidden()
 
     const collapsedStyles = await sectionStyles(page, alpha.id)
-    expect(isTransparent(collapsedStyles.sectionBg)).toBe(false)
-    expect(collapsedStyles.sectionBorderTopWidth).toBeGreaterThanOrEqual(1)
-    expect(collapsedStyles.sectionBorderRadius).toBeGreaterThan(0)
+    expect(isTransparent(collapsedStyles.sectionBg)).toBe(true)
+    expect(isTransparent(collapsedStyles.headerBg)).toBe(false)
+    expect(collapsedStyles.headerBorderTopWidth).toBeGreaterThanOrEqual(1)
+    expect(collapsedStyles.headerBorderRadius).toBeGreaterThan(0)
     expect(collapsedStyles.headerBg).toBe(expandedStyles.headerBg)
-    expect(collapsedStyles.headerBorderBottomWidth, 'collapsed header drops internal divider').toBe(0)
+    expect(collapsedStyles.headerBorderBottomWidth).toBeGreaterThanOrEqual(1)
 
     const collapsedBox = await section.boundingBox()
     expect(collapsedBox).not.toBeNull()
@@ -193,13 +194,11 @@ test.describe('mobile grouped list separation', () => {
     expect(Math.abs(collapsedBox!.height - headerBox!.height)).toBeLessThanOrEqual(3)
 
     const boxes = await sectionBoxes(page)
-    expect(boxes[1].top - boxes[0].bottom).toBeGreaterThanOrEqual(12)
+    expect(boxes[1].top - boxes[0].bottom).toBeGreaterThanOrEqual(16)
     await expectNoOverflow(page, 390)
   })
 
-  test('resets section and header chrome to the quiet desktop layout at 1024px', async ({
-    page,
-  }) => {
+  test('resets the header strip to the quiet desktop layout at 1024px', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 })
     await page.goto(`/projects/${project.identifier}`)
     await groupByEpic(page)
@@ -214,6 +213,8 @@ test.describe('mobile grouped list separation', () => {
       expect(isTransparent(styles.headerBg), `header ${epic.title} transparent on desktop`).toBe(
         true,
       )
+      expect(styles.headerBorderTopWidth).toBe(0)
+      expect(styles.headerBorderRadius).toBe(0)
       expect(styles.headerPaddingLeft).toBe(0)
       expect(styles.headerPaddingTop).toBe(8)
       expect(styles.headerBorderBottomWidth).toBe(1)

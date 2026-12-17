@@ -239,7 +239,7 @@
         {onstatuschange}
       />
     {:else}
-      <div class="space-y-4 sm:space-y-6">
+      <div class="space-y-5 sm:space-y-6">
         {#each groups as group, index (group.key)}
           {@const statusMeta = group.kind === 'status' ? ISSUE_STATUS_META[group.key as keyof typeof ISSUE_STATUS_META] : null}
           {@const pinned = group.kind === 'epic' && pinnedSet.has(group.key)}
@@ -248,18 +248,20 @@
             aria-labelledby={`issue-group-${index}`}
             data-group={group.key}
             data-collapsed={collapsed || undefined}
-            class="overflow-hidden rounded-lg border border-border bg-[var(--surface-1)] sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent"
           >
             <div
               class={cn(
-                'flex items-center gap-2 border-b border-border bg-[var(--surface-2)] px-3 py-2.5 sm:border-b sm:bg-transparent sm:px-0 sm:py-2',
-                collapsed && 'border-b-0',
+                'flex items-center gap-1.5 rounded-lg border border-border bg-[var(--surface-1)] px-2.5 py-1.5 sm:gap-2 sm:rounded-none sm:border-x-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:py-2',
+                collapsed && 'sm:border-b-0',
               )}
             >
-              <h3 id={`issue-group-${index}`} class="min-w-0 text-xs font-semibold text-foreground">
+              <h3
+                id={`issue-group-${index}`}
+                class="min-w-0 flex-1 text-sm font-semibold text-foreground sm:flex-none sm:text-xs"
+              >
                 <button
                   type="button"
-                  class="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-[6px] py-1 text-left transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-10"
+                  class="flex min-h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-[6px] py-1 text-left transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-10 sm:w-auto"
                   aria-expanded={!collapsed}
                   aria-controls={`issue-group-body-${index}`}
                   data-group-toggle={group.key}
@@ -279,18 +281,18 @@
                     {@const Icon = statusMeta.icon}
                     <Icon size={15} strokeWidth={1.7} style="color: {statusMeta.tone}" aria-hidden="true" />
                   {:else if group.kind === 'epic'}
-                    <Layers size={15} strokeWidth={1.7} class="text-[var(--text-3)]" aria-hidden="true" />
+                    <Layers size={15} strokeWidth={1.7} class="shrink-0 text-[var(--text-3)]" aria-hidden="true" />
                   {:else if group.kind === 'agent'}
-                    <span class="size-1.5 rounded-full bg-agent" aria-hidden="true"></span>
+                    <span class="size-1.5 shrink-0 rounded-full bg-agent" aria-hidden="true"></span>
                   {/if}
                   {#if group.kind === 'agent'}
-                    <AgentChip agentId={group.key} class="h-6 text-[11px]" />
+                    <AgentChip agentId={group.key} class="h-6 min-w-0 text-[11px]" />
                   {:else}
-                    {group.label}
+                    <span class="line-clamp-2 min-w-0 sm:line-clamp-none">{group.label}</span>
                   {/if}
                 </button>
               </h3>
-              <span class="tnum rounded-full bg-white/[.06] px-1.5 py-0.5 text-[10px] text-[var(--text-3)]">
+              <span class="tnum shrink-0 rounded-full text-[11px] text-[var(--text-3)] sm:bg-white/[.06] sm:px-1.5 sm:py-0.5">
                 {group.issues.length}
               </span>
               {#if group.kind === 'epic'}
@@ -315,7 +317,7 @@
                 </button>
               {/if}
             </div>
-            <div id={`issue-group-body-${index}`} hidden={collapsed}>
+            <div id={`issue-group-body-${index}`} hidden={collapsed} class="mt-1 sm:mt-0">
               <IssueTable
                 {projectRef}
                 issues={group.issues}
